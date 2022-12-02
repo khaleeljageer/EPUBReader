@@ -3,7 +3,6 @@ package com.jskaleel.reader.data.repository
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.util.Log
 import com.jskaleel.reader.data.db.BooksDao
 import com.jskaleel.reader.domain.model.Book
 import com.jskaleel.reader.utils.extensions.authorName
@@ -21,6 +20,7 @@ import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.streamer.Streamer
 import org.readium.r2.streamer.server.Server
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.util.*
 import javax.inject.Inject
@@ -36,7 +36,8 @@ class ReaderRepository @Inject constructor(
 ) {
     private val rootDir = context.filesDir.path + "/"
 
-    private suspend fun importBook(source: File) {
+    private suspend fun importPublication(source: File?): Result<Publication> {
+        if (source == null) return Result.failure(FileNotFoundException())
         val sourceMediaType = source.mediaType()
         val publicationAsset = FileAsset(source, sourceMediaType)
         val mediaType = publicationAsset.mediaType()
@@ -47,19 +48,24 @@ class ReaderRepository @Inject constructor(
             publicationAsset.file.moveTo(libraryAsset.file)
         } catch (e: Exception) {
             tryOrNull { publicationAsset.file.delete() }
-            return
+            return Result.failure(e.fillInStackTrace())
         }
 
-        streamer.open(libraryAsset, allowUserInteraction = false)
-            .onSuccess { publication ->
-                addBookToDatabase(libraryAsset.file.path, libraryAsset.mediaType(), publication)
-                    .let { id ->
-                        storeCoverImage(publication = publication, imageName = id.toString())
-                    }
+        return streamer.open(libraryAsset, allowUserInteraction = false).fold(
+            onSuccess = { publication ->
+                addBookToDatabase(
+                    href = libraryAsset.file.path,
+                    mediaType = libraryAsset.mediaType(),
+                    publication = publication
+                ).let { id ->
+                    storeCoverImage(publication = publication, imageName = id.toString())
+                }
+                Result.success(publication)
+            },
+            onFailure = {
+                Result.failure(it.fillInStackTrace())
             }
-            .onFailure {
-                tryOrNull { libraryAsset.file.delete() }
-            }
+        )
     }
 
     private suspend fun addBookToDatabase(
@@ -99,20 +105,17 @@ class ReaderRepository @Inject constructor(
         }
     }
 
-    suspend fun copyFromAsset(path: String) {
+    suspend fun copyFromAsset(path: String): Result<Publication> {
         val dir = File(rootDir)
         if (!dir.exists()) {
             dir.mkdirs()
         }
         val file = context.assets.open("books/$path").copyToTempFile(rootDir)
-        if (file != null)
-            importBook(file)
+        return importPublication(file)
     }
 
-    suspend fun copyFromStorage(path: String) {
-        Uri.parse(path).copyToTempFile(context, rootDir)
-            ?.let {
-                importBook(it)
-            }
+    suspend fun copyFromStorage(path: String): Result<Publication> {
+        val file = Uri.parse(path).copyToTempFile(context, rootDir)
+        return importPublication(file)
     }
 }

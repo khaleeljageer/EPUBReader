@@ -33,17 +33,17 @@ class BookSelfViewModel @Inject constructor(
         return listOf(
             Book(
                 name = "Communist Manifesto",
-                path = "file:///android_asset/communist_manifesto.epub",
+                path = "communist_manifesto.epub",
                 bookId = "58575080-6ed1-11ed-a1eb-0242ac120002"
             ),
             Book(
                 name = "CPM Party Program",
-                path = "file:///android_asset/cpim_party_program.epub",
+                path = "cpim_party_program.epub",
                 bookId = "585756b6-6ed1-11ed-a1eb-0242ac120002"
             ),
             Book(
                 name = "CPM Party Constitution",
-                path = "file:///android_asset/cpim_constitution_tamil.epub",
+                path = "cpim_constitution_tamil.epub",
                 bookId = "58575814-6ed1-11ed-a1eb-0242ac120002"
             ),
         )

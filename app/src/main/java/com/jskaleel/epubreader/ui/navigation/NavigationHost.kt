@@ -21,8 +21,13 @@ fun NavigationHost(navHostController: NavHostController) {
             composable(route = Screen.BookSelf.route) {
                 val viewModel: BookSelfViewModel = hiltViewModel()
                 BookSelfScreenRoute(
-                    openBook = {
-                        navHostController.navigate(route = ReaderScreen.Reader.route)
+                    openBook = { path ->
+//                        val bookUri = URLEncoder.encode(path, StandardCharsets.UTF_8.toString())
+                        navHostController.navigate(
+                            route = ReaderScreen.Reader.LinkOne.create(
+                                path
+                            )
+                        )
                     },
                     viewModel = viewModel
                 )

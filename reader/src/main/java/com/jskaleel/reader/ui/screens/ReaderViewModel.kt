@@ -1,5 +1,6 @@
 package com.jskaleel.reader.ui.screens
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jskaleel.reader.data.model.Arguments
@@ -33,10 +34,22 @@ class ReaderViewModel @Inject constructor(
     private fun importBook(path: String, source: Source) {
         viewModelScope.launch {
             when (source) {
-                Source.ASSET -> readerRepository.copyFromAsset(path)
-                Source.STORAGE -> readerRepository.copyFromStorage(path)
+                Source.ASSET -> copyFromAsset(path)
+                Source.STORAGE -> copyFromStorage(path)
             }
         }
+    }
+
+    private suspend fun copyFromStorage(path: String) {
+        readerRepository.copyFromStorage(path).onSuccess {
+            Log.d("Publication", it.toString())
+        }.onFailure { }
+    }
+
+    private suspend fun copyFromAsset(path: String) {
+        readerRepository.copyFromAsset(path).onSuccess {
+            Log.d("Publication", it.toString())
+        }.onFailure {}
     }
 
     private val viewModelState = MutableStateFlow(ReaderViewModelViewModelState())
