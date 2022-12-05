@@ -11,7 +11,7 @@ import androidx.compose.runtime.getValue
 fun ReaderScreenRoute(viewModel: ReaderViewModel) {
     val uiState by viewModel.uiState.collectAsState()
 
-    ReaderScreens(
+    FullScreenReader(
         loading = uiState.loading
     )
 }

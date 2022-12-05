@@ -47,9 +47,13 @@ class ReaderViewModel @Inject constructor(
     }
 
     private suspend fun copyFromAsset(path: String) {
-        readerRepository.copyFromAsset(path).onSuccess {
-            Log.d("Publication", it.toString())
-        }.onFailure {}
+        readerRepository.copyFromAsset(path)
+            .onSuccess {
+                Log.d("Publication", it.toString())
+                viewModelState.update { it.copy(loading = false) }
+            }.onFailure {
+
+            }
     }
 
     private val viewModelState = MutableStateFlow(ReaderViewModelViewModelState())
