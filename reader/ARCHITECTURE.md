@@ -1,0 +1,107 @@
+# `:reader` — Architecture
+
+A self-contained, production-grade minimal EPUB reader, integrable as a library into any
+Hilt-based Android app. Built on the Readium Kotlin Toolkit 3.1.2.
+
+## Layers (Clean Architecture)
+
+```
+presentation/   Compose UI · ReaderViewModel (MVI) · ReaderState / Intent / Effect
+      │  intents ↓            ↑ state
+domain/         UseCases · repository interfaces · NavigatorController / TtsController
+      │                        ↑ implemented by
+data/           Room stores · Readium services · navigator + TTS controller impls · mappers
+```
+
+- **domain** depends on nothing Android-UI. It may reference Readium *shared* model types
+  (`Locator`, `Publication`) because those are genuinely the reader's domain vocabulary; it
+  never references the navigator `Fragment` or Android views.
+- **presentation** talks to domain only through use cases and the controller interfaces.
+- **data** implements the domain interfaces and owns Room, Readium's opening/parsing services,
+  and the Readium TTS engine.
+- **One deliberate exception:** `presentation/ui/NavigatorFragmentHost.kt` — the Compose↔Fragment
+  interop composable — imports `EpubNavigatorFragment` and `EpubNavigatorFactory` directly.
+  Committing a Fragment into a `FragmentManager` from Compose has no interface-based escape
+  hatch; the composable's entire job is to build the concrete fragment, then immediately wrap
+  it in `data/navigator/EpubNavigatorControllerImpl` and hand out only the
+  `NavigatorController` interface. Everything above that function — the Phase 3 ViewModel,
+  every use case, all of domain — never sees the fragment.
+
+## Patterns
+
+- **MVI** in presentation — one immutable `ReaderState`, discrete `ReaderIntent`s, one-shot
+  `ReaderEffect`s. Fits a reader's many small actions (page-turn, toggle-chrome, change-font).
+- **Repository** in data — Room-backed by default, swappable.
+- **Bridge** for the navigator — the ViewModel holds a `NavigatorController` interface; the
+  Compose host owns the actual `EpubNavigatorFragment` and implements the interface. The
+  ViewModel never references a Fragment (no lifecycle leak, fully unit-testable).
+
+## SOLID
+
+| | Applied as |
+|---|---|
+| SRP | One use case per action; the ViewModel only reduces intents to state. |
+| OCP | New feature = new use case + intent + `ReaderFeatures` flag; existing code untouched. |
+| LSP | `RoomReaderStore` and `InMemoryReaderStore` are interchangeable behind the store ifaces. |
+| ISP | Storage is split into `ReadingPositionStore`, `BookmarkStore`, `HighlightStore`, `PreferencesStore`. |
+| DIP | Use cases depend on interfaces (`NavigatorController`, `TtsController`, repositories, dispatchers), all Hilt-injected. |
+
+## Host requirements
+
+1. The host `Application` is annotated `@HiltAndroidApp`.
+2. The host adds the three test-only catalog entries (see `catalog-additions-phase0.toml`)
+   and enables `isCoreLibraryDesugaringEnabled` in `:app` (already required by Readium).
+3. `compileSdk = 36` is held via catalog pins + a `resolutionStrategy.force` safety net in
+   this module's `build.gradle.kts` — as of Phase 3 this also pins
+   `androidx.lifecycle:lifecycle-runtime-compose:2.9.4` directly (no catalog alias exists for
+   it yet; needed for `collectAsStateWithLifecycle` in `EpubReaderActivity`).
+4. `EpubReaderActivity` must be launched via `EpubReaderContract` (`registerForActivityResult`),
+   not by hand-building an `Intent` — `ReaderViewModel` relies on `ComponentActivity`'s default
+   `ViewModelProvider.Factory` seeding `SavedStateHandle` from `activity.intent?.extras`
+   (true since AndroidX Activity 1.7+; the catalog pins 1.11.0). This is the one piece of
+   Phase 3 not verified against a live build in this environment — flagged in
+   `ReaderViewModel.kt`'s header comment as the first thing to check on-device.
+
+The module contributes its Hilt bindings into `SingletonComponent`; no `@HiltAndroidApp`
+lives in the library.
+
+## Delivery roadmap (phased)
+
+- **Phase 0 — foundation (delivered):** build config, DI qualifiers + `DispatchersModule`,
+  public `EpubReaderConfig` API, ProGuard, manifest, catalog delta.
+- **Phase 1 — domain + data (delivered):** models, split repository interfaces, Room DB
+  (entities, DAOs, migrations), Room-backed + in-memory repositories, `ReaderPreferenceMapper`,
+  Hilt database + repository modules.
+- **Phase 1.5 — atomic bookmark toggle (delivered):** `BookmarkDao.toggle()` wraps the
+  check-and-write in a single `@Transaction`; `BookmarkRepository.toggleBookmark()` replaces
+  the two-call race in `ToggleBookmarkUseCase`. Applied to both the Room and in-memory (mutex
+  guarded) implementations.
+- **Phase 2 — publication + navigator bridge (delivered):** `ReadiumServices`,
+  `PublicationRepository`/`PublicationRepositoryImpl` (Uri → Asset → Publication, mapped to
+  `OpenPublicationResult`), `EpubAssetCacheCopier` (host utility for the asset:// constraint),
+  `NavigatorController` domain interface, `EpubNavigatorControllerImpl` (callback→coroutine
+  bridge for go/goForward/goBackward), and `NavigatorFragmentHost` (the Compose↔Fragment
+  interop composable that constructs and publishes the controller).
+- **Phase 3 — MVI ViewModel (delivered):** `ReaderState`/`ReaderIntent`/`ReaderEffect`,
+  `ReaderViewModel` (`@HiltViewModel`) wired to every Phase 1/2 use case plus
+  `NavigatorController`, `EpubReaderInput`/`EpubReaderResult`/`EpubReaderContract`, and
+  `EpubReaderActivity` — a real, functional (if chrome-less) reading screen: loading, error +
+  retry, and a full-screen `NavigatorFragmentHost` once the publication opens. Phase 4 adds
+  chrome on top without changing this screen's structure.
+- **Phase 4 — chrome + immersive (delivered):** `ReaderTopBar` (back, title/chapter, bookmark
+  toggle), `ReaderBottomToolbar` (all 4 mockup icons rendered now — TOC/Marks/TTS shown
+  disabled rather than as dead buttons until Phases 5-7 wire them, so the layout never shifts
+  later), `DisplaySheet` (theme, font family, font size, line-height, text-align, margin,
+  brightness — all live via the pipeline wired in Phases 1-3), `TapZoneOverlay` (passive,
+  non-consuming 3-zone tap detection — see its file header for why non-consuming matters), and
+  `ImmersiveSystemBarsEffect`/`BrightnessOverrideEffect` (window-level side-effects driven
+  purely off `ReaderState`). Page-turns are driven explicitly through
+  `NavigatorController.goForward/goBackward` (new `ReaderIntent.GoForward`/`GoBackward`)
+  rather than relying on any built-in navigator tap behavior.
+- **Phase 5 — navigation:** TOC, full-text search (snippets + count + jump), bookmarks.
+- **Phase 6 — annotation:** selection → highlight popover (4 colors, note, copy, remove),
+  decoration rendering, Marks sheet.
+- **Phase 7 — TTS + Tamil typography:** `TtsController`, வாசி bar with speed + highlight
+  follow, bundled Tamil fonts via `addFontFamilyDeclaration`.
+- **Phase 8 — tests + sample + README:** unit tests (mapper, use cases, reducer, DAO),
+  navigator smoke test, sample integration, final README.

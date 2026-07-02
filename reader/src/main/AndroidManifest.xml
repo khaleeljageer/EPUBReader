@@ -1,11 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- No permissions are required by the reader itself; the host grants storage/content
+         access and hands the reader a Uri (see EpubAssetCacheCopier for the bundled-asset case). -->
+
     <application>
         <activity
-            android:name="com.jskaleel.reader.api.EpubReaderActivity"
+            android:name=".api.EpubReaderActivity"
             android:exported="false"
             android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
-            android:configChanges="orientation|screenSize|keyboardHidden" />
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode" />
+
+        <!--
+          Backs EpubAssetCacheCopier.copyAssetToCache(). Manifest-merger combines this with the
+          host app's own <application> automatically; no host-side manifest edit is required
+          unless the host wants a different FileProvider authority (pass `authority=` explicitly
+          in that case and skip this declaration via tools:node="remove").
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.reader.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/reader_file_paths" />
+        </provider>
     </application>
+
 </manifest>

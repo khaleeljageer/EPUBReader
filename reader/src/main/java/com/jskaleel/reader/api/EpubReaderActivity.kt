@@ -1,87 +1,227 @@
 /*
- * The public front door. An app integrates the reader in two ways:
+ * The library's entry-point Activity. Composes everything built so far: the bare reading
+ * surface from Phase 3, plus Phase 4's chrome — animated top bar / bottom toolbar that hide
+ * and show together with the system bars on a center tap, the passive edge tap-zones driving
+ * page turns, and the காட்சி Display sheet.
  *
- *  1) Launch the bundled Activity via the ActivityResultContract:
- *
- *       val launcher = registerForActivityResult(EpubReaderContract()) { /* closed */ }
- *       launcher.launch(EpubReaderInput(bookId = "42", uri = fileUri))
- *
- *  2) Or drop [com.jskaleel.reader.ui.EpubReaderScreen] into your own Compose graph and supply
- *     the ViewModel yourself (see README) — useful if you want one back stack.
- *
- * The host app provides the EpubReaderStore once via [EpubReaderEntryPoint].
+ * Must be launched via EpubReaderContract (see that file) — ReaderViewModel's SavedStateHandle
+ * reads its bookId/uri/config directly out of the launching Intent's extras.
  */
 package com.jskaleel.reader.api
 
-import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import com.jskaleel.reader.engine.EpubReaderViewModel
-import com.jskaleel.reader.store.EpubReaderStore
-import com.jskaleel.reader.store.InMemoryReaderStore
-import com.jskaleel.reader.ui.EpubReaderScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jskaleel.reader.presentation.ReaderEffect
+import com.jskaleel.reader.presentation.ReaderIntent
+import com.jskaleel.reader.presentation.ReaderSheet
+import com.jskaleel.reader.presentation.ReaderState
+import com.jskaleel.reader.presentation.ReaderViewModel
+import com.jskaleel.reader.presentation.ui.BrightnessOverrideEffect
+import com.jskaleel.reader.presentation.ui.ChromeColors
+import com.jskaleel.reader.presentation.ui.DisplaySheet
+import com.jskaleel.reader.presentation.ui.ImmersiveSystemBarsEffect
+import com.jskaleel.reader.presentation.ui.NavigatorFragmentHost
+import com.jskaleel.reader.presentation.ui.ReaderBottomToolbar
+import com.jskaleel.reader.presentation.ui.ReaderTopBar
+import com.jskaleel.reader.presentation.ui.rememberChromeColors
+import com.jskaleel.reader.presentation.ui.tapZones
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collectLatest
 
-/** Everything the reader needs to open a book. [config] is optional; sensible FTE defaults apply. */
-data class EpubReaderInput(
-    val bookId: String,
-    val uri: Uri,
-    val config: EpubReaderConfig = EpubReaderConfig(),
-)
-
-/**
- * Global hook the host app sets once (e.g. in Application.onCreate) so the bundled Activity can
- * reach the app's storage. Keeps the contract free of Parcelable storage wiring.
- */
-object EpubReaderEntryPoint {
-    @Volatile
-    var storeProvider: (Context) -> EpubReaderStore = { InMemoryReaderStore() }
-}
-
-class EpubReaderContract : ActivityResultContract<EpubReaderInput, Unit>() {
-    override fun createIntent(context: Context, input: EpubReaderInput): Intent =
-        Intent(context, EpubReaderActivity::class.java).apply {
-            putExtra(EpubReaderActivity.EXTRA_BOOK_ID, input.bookId)
-            putExtra(EpubReaderActivity.EXTRA_URI, input.uri)
-            putExtra(EpubReaderActivity.EXTRA_CONFIG, EpubReaderConfigParcel.from(input.config))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-
-    override fun parseResult(resultCode: Int, intent: Intent?) = Unit
-}
-
+@AndroidEntryPoint
 class EpubReaderActivity : FragmentActivity() {
 
-    private val vm: EpubReaderViewModel by viewModels {
-        val bookId = requireNotNull(intent.getStringExtra(EXTRA_BOOK_ID))
-        @Suppress("DEPRECATION")
-        val uri = requireNotNull(intent.getParcelableExtra<Uri>(EXTRA_URI))
-        val config = (intent.getParcelableExtraCompat(EXTRA_CONFIG) ?: EpubReaderConfigParcel.from(EpubReaderConfig())).toConfig()
-        val store = EpubReaderEntryPoint.storeProvider(applicationContext)
-        viewModelFactory {
-            initializer { EpubReaderViewModel(application, bookId, uri, config, store) }
-        }
-    }
+    private val viewModel: ReaderViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { EpubReaderScreen(vm = vm, onBack = { finish() }) }
+        enableEdgeToEdge()
+
+        onBackPressedDispatcher.addCallback(this) {
+            viewModel.onIntent(ReaderIntent.Close)
+        }
+
+        setContent {
+            MaterialTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    ReaderRoute(viewModel = viewModel, onFinish = ::finishWithResult)
+                }
+            }
+        }
     }
 
-    companion object {
-        const val EXTRA_BOOK_ID = "fte.bookId"
-        const val EXTRA_URI = "fte.uri"
-        const val EXTRA_CONFIG = "fte.config"
+    private fun finishWithResult(lastLocatorJson: String?) {
+        setResult(
+            RESULT_OK,
+            Intent().apply {
+                putExtra(EpubReaderContract.EXTRA_BOOK_ID, intent.getStringExtra(EpubReaderContract.EXTRA_BOOK_ID))
+                putExtra(EpubReaderContract.EXTRA_RESULT_LOCATOR_JSON, lastLocatorJson)
+            },
+        )
+        finish()
     }
 }
 
-private inline fun <reified T> android.content.Intent.getParcelableExtraCompat(key: String): T? =
-    if (android.os.Build.VERSION.SDK_INT >= 33) getParcelableExtra(key, T::class.java)
-    else @Suppress("DEPRECATION") getParcelableExtra(key) as? T
+@Composable
+private fun ReaderRoute(
+    viewModel: ReaderViewModel,
+    onFinish: (String?) -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.effects.collectLatest { effect ->
+            when (effect) {
+                is ReaderEffect.Finish -> onFinish(effect.lastLocatorJson)
+                is ReaderEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+            }
+        }
+    }
+
+    ReaderScreen(state = state, onIntent = viewModel::onIntent, snackbarHostState = snackbarHostState)
+}
+
+@Composable
+private fun ReaderScreen(
+    state: ReaderState,
+    onIntent: (ReaderIntent) -> Unit,
+    snackbarHostState: SnackbarHostState,
+) {
+    val colors = rememberChromeColors(config = state.config, theme = state.display.theme)
+
+    ImmersiveSystemBarsEffect(chromeVisible = state.chromeVisible)
+    if (state.config.features.brightness) {
+        BrightnessOverrideEffect(brightness = state.brightness)
+    }
+
+    Scaffold(
+        containerColor = colors.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) {
+        // Content is deliberately edge-to-edge; the chrome bars apply their own
+        // statusBarsPadding()/navigationBarsPadding() instead of using Scaffold's inset.
+        Box(modifier = Modifier.fillMaxSize()) {
+            val publication = state.publication
+            when {
+                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colors.accent)
+                }
+
+                state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    ReaderErrorContent(
+                        message = state.error,
+                        colors = colors,
+                        onRetry = { onIntent(ReaderIntent.Retry) },
+                    )
+                }
+
+                publication != null -> {
+                    NavigatorFragmentHost(
+                        publication = publication,
+                        config = state.config,
+                        initialLocator = state.initialLocator,
+                        initialPreferences = state.display,
+                        onNavigatorReady = { controller -> onIntent(ReaderIntent.OnNavigatorReady(controller)) },
+                        onLocatorChanged = { locator -> onIntent(ReaderIntent.OnLocatorChanged(locator)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+
+                    if (state.config.features.immersive) {
+                        Box(
+                            modifier = Modifier.tapZones(
+                                onLeftTap = { onIntent(ReaderIntent.GoBackward) },
+                                onCenterTap = { onIntent(ReaderIntent.ToggleChrome) },
+                                onRightTap = { onIntent(ReaderIntent.GoForward) },
+                            ),
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = state.chromeVisible,
+                        enter = slideInVertically(initialOffsetY = { -it }),
+                        exit = slideOutVertically(targetOffsetY = { -it }),
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    ) {
+                        ReaderTopBar(
+                            title = state.bookTitle,
+                            chapterTitle = state.chapterTitle,
+                            isBookmarked = state.isCurrentLocatorBookmarked,
+                            colors = colors,
+                            onBack = { onIntent(ReaderIntent.Close) },
+                            onToggleBookmark = { onIntent(ReaderIntent.ToggleBookmark) },
+                            modifier = Modifier.background(colors.background),
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = state.chromeVisible,
+                        enter = slideInVertically(initialOffsetY = { it }),
+                        exit = slideOutVertically(targetOffsetY = { it }),
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    ) {
+                        ReaderBottomToolbar(
+                            colors = colors,
+                            onOpenDisplay = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.DISPLAY)) },
+                            modifier = Modifier.background(colors.background),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (state.activeSheet == ReaderSheet.DISPLAY) {
+        DisplaySheet(
+            preferences = state.display,
+            brightness = state.brightness,
+            colors = colors,
+            onPreferencesChanged = { onIntent(ReaderIntent.OnDisplayPreferencesChanged(it)) },
+            onBrightnessChanged = { onIntent(ReaderIntent.OnBrightnessChanged(it)) },
+            onDismiss = { onIntent(ReaderIntent.CloseSheet) },
+        )
+    }
+}
+
+@Composable
+private fun ReaderErrorContent(message: String, colors: ChromeColors, onRetry: () -> Unit) {
+    Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = message, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+            Spacer(modifier = Modifier.padding(8.dp))
+            TextButton(onClick = onRetry) {
+                Text("Retry", color = colors.accent)
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Matches the "reader-assets" subfolder EpubAssetCacheCopier writes into. Nothing else
+         in cacheDir is exposed. -->
+    <cache-path name="reader_assets" path="reader-assets/" />
+</paths>
