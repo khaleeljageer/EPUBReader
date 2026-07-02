@@ -29,6 +29,11 @@ data class ReaderState(
     val display: ReaderPreferences = ReaderPreferences.default(),
     val bookmarks: List<Bookmark> = emptyList(),
     val highlights: List<Highlight> = emptyList(),
+    /** Flattened, depth-indented table of contents — built once when the publication opens. */
+    val toc: List<TocEntry> = emptyList(),
+    val searchQuery: String = "",
+    val searchResults: List<SearchResult> = emptyList(),
+    val isSearching: Boolean = false,
     /**
      * Drives the immersive reading mode (top bar / bottom toolbar / system bars) Phase 4
      * renders. Center-tap toggles it; edge taps for page-turns never touch this flag.

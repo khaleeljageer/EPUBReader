@@ -45,15 +45,21 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.services.search.SearchIterator
+import org.readium.r2.shared.publication.services.search.search
 import javax.inject.Inject
 
+@OptIn(ExperimentalReadiumApi::class)
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -81,6 +87,10 @@ class ReaderViewModel @Inject constructor(
     /** Set once NavigatorFragmentHost reports the fragment is live. Never a Fragment itself. */
     private var navigatorController: NavigatorController? = null
 
+    /** Debounced so search doesn't re-run the (potentially expensive) publication scan per keystroke. */
+    private val searchQueryFlow = MutableStateFlow("")
+    private var searchIterator: SearchIterator? = null
+
     init {
         observeBookmarks(bookId)
             .onEach { list -> _state.update { it.copy(bookmarks = list) } }
@@ -97,6 +107,12 @@ class ReaderViewModel @Inject constructor(
             }
             .launchIn(viewModelScope)
 
+        searchQueryFlow
+            .debounce(SEARCH_DEBOUNCE_MS)
+            .distinctUntilChanged()
+            .onEach { query -> runSearch(query) }
+            .launchIn(viewModelScope)
+
         loadPublication()
     }
 
@@ -111,7 +127,10 @@ class ReaderViewModel @Inject constructor(
             ReaderIntent.GoBackward -> onPageTurn(forward = false)
             ReaderIntent.GoForward -> onPageTurn(forward = true)
             is ReaderIntent.OpenSheet -> _state.update { it.copy(activeSheet = intent.sheet) }
-            ReaderIntent.CloseSheet -> _state.update { it.copy(activeSheet = null) }
+            ReaderIntent.CloseSheet -> onCloseSheet()
+            is ReaderIntent.OnTocEntrySelected -> onTocEntrySelected(intent.href)
+            is ReaderIntent.OnSearchQueryChanged -> onSearchQueryChanged(intent.query)
+            is ReaderIntent.OnSearchResultSelected -> onSearchResultSelected(intent.locatorJson)
             is ReaderIntent.OnBrightnessChanged -> _state.update { it.copy(brightness = intent.value) }
             ReaderIntent.Close -> onClose()
         }
@@ -133,6 +152,7 @@ class ReaderViewModel @Inject constructor(
                             bookTitle = result.publication.metadata.title.orEmpty(),
                             initialLocator = initialLocator,
                             currentLocator = initialLocator,
+                            toc = result.publication.tableOfContents().toTocEntries(),
                         )
                     }
                 }
@@ -187,9 +207,107 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch { savePreferences(bookId, preferences) }
     }
 
+    /** Closing the Search sheet cancels any in-flight search rather than leaving it running unseen. */
+    private fun onCloseSheet() {
+        if (_state.value.activeSheet == ReaderSheet.SEARCH) {
+            clearSearch()
+        }
+        _state.update { it.copy(activeSheet = null) }
+    }
+
+    private fun onTocEntrySelected(href: String) {
+        val publication = _state.value.publication ?: return
+        val link = publication.linkWithHref(href) ?: return
+        val locator = publication.locatorFromLink(link) ?: return
+        viewModelScope.launch { navigatorController?.go(locator) }
+        _state.update { it.copy(activeSheet = null) }
+    }
+
+    private fun onSearchQueryChanged(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+        searchQueryFlow.value = query
+    }
+
+    private fun onSearchResultSelected(locatorJson: String) {
+        val locator = locatorJson.toLocatorOrNull() ?: return
+        viewModelScope.launch { navigatorController?.go(locator) }
+        _state.update { it.copy(activeSheet = null) }
+    }
+
+    private fun runSearch(query: String) {
+        viewModelScope.launch {
+            searchIterator?.close()
+            searchIterator = null
+
+            if (query.isBlank()) {
+                _state.update { it.copy(searchResults = emptyList(), isSearching = false) }
+                return@launch
+            }
+
+            val publication = _state.value.publication ?: return@launch
+            _state.update { it.copy(isSearching = true, searchResults = emptyList()) }
+
+            searchIterator = publication.search(query).getOrNull()
+            if (searchIterator == null) {
+                _state.update { it.copy(isSearching = false) }
+                return@launch
+            }
+            collectSearchResults()
+        }
+    }
+
+    private suspend fun collectSearchResults() {
+        val iterator = searchIterator ?: run {
+            _state.update { it.copy(isSearching = false) }
+            return
+        }
+
+        val page = iterator.next().getOrNull()
+        val locators = page?.locators.orEmpty()
+
+        if (locators.isEmpty()) {
+            _state.update { it.copy(isSearching = false) }
+            return
+        }
+
+        val updated = _state.value.searchResults + locators.map { it.toSearchResult() }
+        _state.update { it.copy(searchResults = updated) }
+
+        // Guards against paging an unbounded number of results into memory for a very large
+        // book or a very common query term.
+        if (updated.size < MAX_SEARCH_RESULTS) {
+            collectSearchResults()
+        } else {
+            _state.update { it.copy(isSearching = false) }
+        }
+    }
+
+    private fun clearSearch() {
+        viewModelScope.launch { searchIterator?.close() }
+        searchIterator = null
+        searchQueryFlow.value = ""
+        _state.update { it.copy(searchQuery = "", searchResults = emptyList(), isSearching = false) }
+    }
+
     private fun onClose() {
         viewModelScope.launch {
             _effects.send(ReaderEffect.Finish(_state.value.currentLocator?.toLocatorJson()))
+        }
+    }
+
+    /**
+     * viewModelScope's Job is already cancelled by the time onCleared() runs — AndroidX closes
+     * tagged Closeables (including the scope itself) BEFORE invoking onCleared(), not after.
+     * A `viewModelScope.launch { ... }` here would create a coroutine under an already-cancelled
+     * parent and never actually run its body, silently no-op'ing this cleanup. GlobalScope is a
+     * deliberate, narrow exception here: there is no other live scope left to hang this
+     * best-effort resource release off of at teardown.
+     */
+    @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+    override fun onCleared() {
+        super.onCleared()
+        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { searchIterator?.close() }
         }
     }
 
@@ -197,6 +315,11 @@ class ReaderViewModel @Inject constructor(
         runCatching { Locator.fromJSON(JSONObject(this)) }.getOrNull()
 
     private fun Locator.toLocatorJson(): String = toJSON().toString()
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 300L
+        const val MAX_SEARCH_RESULTS = 500
+    }
 }
 
 private fun SavedStateHandle.requireString(key: String): String =

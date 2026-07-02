@@ -98,7 +98,15 @@ lives in the library.
   purely off `ReaderState`). Page-turns are driven explicitly through
   `NavigatorController.goForward/goBackward` (new `ReaderIntent.GoForward`/`GoBackward`)
   rather than relying on any built-in navigator tap behavior.
-- **Phase 5 — navigation:** TOC, full-text search (snippets + count + jump), bookmarks.
+- **Phase 5 — navigation (delivered):** `TocSheet` (flattened, depth-indented table of
+  contents, built once from `Publication.tableOfContents()` on load) and `SearchSheet`
+  (debounced query → `Publication.search()`, incremental `SearchIterator` paging capped at 500
+  results, snippet + running count, tap-to-jump). Both reuse `NavigatorController.go(locator)`
+  to jump. The previously-disabled TOC toolbar icon and top-bar search icon are now wired.
+  Bookmark *navigation* (jumping to a saved bookmark from a list) is deliberately deferred to
+  Phase 6's Marks sheet, which is where the mockup's bookmark list actually lives — flagged
+  here since the original roadmap line for this phase read "TOC, search, bookmarks" and this
+  is a scoping clarification, not a dropped feature.
 - **Phase 6 — annotation:** selection → highlight popover (4 colors, note, copy, remove),
   decoration rendering, Marks sheet.
 - **Phase 7 — TTS + Tamil typography:** `TtsController`, வாசி bar with speed + highlight

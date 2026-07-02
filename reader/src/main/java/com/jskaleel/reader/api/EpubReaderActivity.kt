@@ -1,8 +1,7 @@
 /*
  * The library's entry-point Activity. Composes everything built so far: the bare reading
- * surface from Phase 3, plus Phase 4's chrome — animated top bar / bottom toolbar that hide
- * and show together with the system bars on a center tap, the passive edge tap-zones driving
- * page turns, and the காட்சி Display sheet.
+ * surface from Phase 3, Phase 4's chrome (animated top bar / bottom toolbar, immersive tap
+ * zones, Display sheet), and Phase 5's navigation (TOC and Search sheets).
  *
  * Must be launched via EpubReaderContract (see that file) — ReaderViewModel's SavedStateHandle
  * reads its bookId/uri/config directly out of the launching Intent's extras.
@@ -53,6 +52,8 @@ import com.jskaleel.reader.presentation.ui.ImmersiveSystemBarsEffect
 import com.jskaleel.reader.presentation.ui.NavigatorFragmentHost
 import com.jskaleel.reader.presentation.ui.ReaderBottomToolbar
 import com.jskaleel.reader.presentation.ui.ReaderTopBar
+import com.jskaleel.reader.presentation.ui.SearchSheet
+import com.jskaleel.reader.presentation.ui.TocSheet
 import com.jskaleel.reader.presentation.ui.rememberChromeColors
 import com.jskaleel.reader.presentation.ui.tapZones
 import dagger.hilt.android.AndroidEntryPoint
@@ -179,6 +180,7 @@ private fun ReaderScreen(
                             isBookmarked = state.isCurrentLocatorBookmarked,
                             colors = colors,
                             onBack = { onIntent(ReaderIntent.Close) },
+                            onOpenSearch = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.SEARCH)) },
                             onToggleBookmark = { onIntent(ReaderIntent.ToggleBookmark) },
                             modifier = Modifier.background(colors.background),
                         )
@@ -192,6 +194,7 @@ private fun ReaderScreen(
                     ) {
                         ReaderBottomToolbar(
                             colors = colors,
+                            onOpenToc = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.TOC)) },
                             onOpenDisplay = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.DISPLAY)) },
                             modifier = Modifier.background(colors.background),
                         )
@@ -201,8 +204,8 @@ private fun ReaderScreen(
         }
     }
 
-    if (state.activeSheet == ReaderSheet.DISPLAY) {
-        DisplaySheet(
+    when (state.activeSheet) {
+        ReaderSheet.DISPLAY -> DisplaySheet(
             preferences = state.display,
             brightness = state.brightness,
             colors = colors,
@@ -210,6 +213,25 @@ private fun ReaderScreen(
             onBrightnessChanged = { onIntent(ReaderIntent.OnBrightnessChanged(it)) },
             onDismiss = { onIntent(ReaderIntent.CloseSheet) },
         )
+
+        ReaderSheet.TOC -> TocSheet(
+            entries = state.toc,
+            colors = colors,
+            onSelect = { href -> onIntent(ReaderIntent.OnTocEntrySelected(href)) },
+            onDismiss = { onIntent(ReaderIntent.CloseSheet) },
+        )
+
+        ReaderSheet.SEARCH -> SearchSheet(
+            query = state.searchQuery,
+            results = state.searchResults,
+            isSearching = state.isSearching,
+            colors = colors,
+            onQueryChanged = { query -> onIntent(ReaderIntent.OnSearchQueryChanged(query)) },
+            onSelect = { locatorJson -> onIntent(ReaderIntent.OnSearchResultSelected(locatorJson)) },
+            onDismiss = { onIntent(ReaderIntent.CloseSheet) },
+        )
+
+        null -> Unit
     }
 }
 

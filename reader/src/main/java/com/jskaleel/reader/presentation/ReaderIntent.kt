@@ -43,6 +43,15 @@ sealed interface ReaderIntent {
     /** Dismisses whichever sheet is open. */
     data object CloseSheet : ReaderIntent
 
+    /** A TOC sheet row tap — href from the flattened TocEntry. */
+    data class OnTocEntrySelected(val href: String) : ReaderIntent
+
+    /** Debounced as the user types in the Search sheet. */
+    data class OnSearchQueryChanged(val query: String) : ReaderIntent
+
+    /** A Search sheet result row tap. */
+    data class OnSearchResultSelected(val locatorJson: String) : ReaderIntent
+
     /** The brightness slider on the Display sheet. */
     data class OnBrightnessChanged(val value: Float) : ReaderIntent
 

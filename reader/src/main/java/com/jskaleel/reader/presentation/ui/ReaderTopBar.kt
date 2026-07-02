@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -29,6 +30,7 @@ fun ReaderTopBar(
     isBookmarked: Boolean,
     colors: ChromeColors,
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
     onToggleBookmark: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -51,7 +53,9 @@ fun ReaderTopBar(
             modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
         )
 
-        // Search is added in Phase 5; deliberately not shown yet rather than a dead button.
+        IconButton(onClick = onOpenSearch) {
+            Icon(Icons.Filled.Search, contentDescription = "Search", tint = colors.onBackground)
+        }
 
         IconButton(onClick = onToggleBookmark) {
             Icon(
