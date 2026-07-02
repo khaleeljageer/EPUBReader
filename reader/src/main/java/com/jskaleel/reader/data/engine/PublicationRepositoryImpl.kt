@@ -16,8 +16,8 @@ import com.jskaleel.reader.domain.model.OpenPublicationResult
 import com.jskaleel.reader.domain.repository.PublicationRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import org.readium.r2.shared.util.AbsoluteUrl
 import org.readium.r2.shared.util.getOrElse
-import org.readium.r2.shared.util.toUrl
 import javax.inject.Inject
 
 class PublicationRepositoryImpl @Inject constructor(
@@ -26,11 +26,11 @@ class PublicationRepositoryImpl @Inject constructor(
 ) : PublicationRepository {
 
     override suspend fun open(source: Uri): OpenPublicationResult = withContext(io) {
-        val url = source.toString().toUrl()
+        val url = AbsoluteUrl(source.toString())
             ?: return@withContext OpenPublicationResult.Failure(
                 reason = OpenFailureReason.SOURCE_UNREADABLE,
                 message = "\"$source\" is not a resolvable URL. If this is a bundled asset, " +
-                    "copy it to a cache file first (see EpubAssetCacheCopier).",
+                        "copy it to a cache file first (see EpubAssetCacheCopier).",
             )
 
         val assetResult = services.assetRetriever.retrieve(url)
@@ -49,7 +49,10 @@ class PublicationRepositoryImpl @Inject constructor(
             } else {
                 OpenFailureReason.OPEN_FAILED
             }
-            return@withContext OpenPublicationResult.Failure(reason = reason, message = error.toString())
+            return@withContext OpenPublicationResult.Failure(
+                reason = reason,
+                message = error.toString()
+            )
         }
 
         if (publication.metadata.title.isNullOrBlank() && publication.readingOrder.isEmpty()) {

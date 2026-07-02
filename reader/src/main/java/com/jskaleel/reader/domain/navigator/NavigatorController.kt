@@ -40,7 +40,7 @@ interface NavigatorController {
      * time it changes (Readium's applyDecorations replaces a whole decoration group), so adds,
      * removes, and recolors all flow through this one call.
      */
-    fun applyHighlightDecorations(highlights: List<Highlight>)
+    suspend fun applyHighlightDecorations(highlights: List<Highlight>)
 
     /** The current text selection, or null if nothing is selected. Read before clearing. */
     suspend fun currentSelection(): ReaderSelection?

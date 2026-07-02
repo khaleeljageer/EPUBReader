@@ -50,19 +50,19 @@ class EpubNavigatorControllerImpl(
         get() = fragment.currentLocator as StateFlow<Locator?>
 
     override suspend fun go(locator: Locator, animated: Boolean): Boolean =
-        awaitPageTurn { completion -> fragment.go(locator, animated, completion) }
+        awaitPageTurn { completion -> fragment.go(locator, animated) }
 
     override suspend fun goForward(animated: Boolean): Boolean =
-        awaitPageTurn { completion -> fragment.goForward(animated, completion) }
+        awaitPageTurn { completion -> fragment.goForward(animated) }
 
     override suspend fun goBackward(animated: Boolean): Boolean =
-        awaitPageTurn { completion -> fragment.goBackward(animated, completion) }
+        awaitPageTurn { completion -> fragment.goBackward(animated) }
 
     override fun applyPreferences(preferences: ReaderPreferences) {
         fragment.submitPreferences(ReaderPreferenceMapper.toEpub(preferences))
     }
 
-    override fun applyHighlightDecorations(highlights: List<Highlight>) {
+    override suspend fun applyHighlightDecorations(highlights: List<Highlight>) {
         val decorations = highlights.mapNotNull { highlight ->
             val locator = highlight.locatorJson.toLocatorOrNull() ?: return@mapNotNull null
             Decoration(
@@ -110,10 +110,14 @@ class EpubNavigatorControllerImpl(
         call: (completion: () -> Unit) -> Boolean,
     ): Boolean = suspendCancellableCoroutine { cont ->
         val possible = call {
-            if (cont.isActive) cont.resume(true)
+            if (cont.isActive) cont.resume(value = true) { cause, _, _ ->
+                throw cause
+            }
         }
         if (!possible && cont.isActive) {
-            cont.resume(false)
+            cont.resume(value = false) { cause, _, _ ->
+                throw cause
+            }
         }
     }
 }

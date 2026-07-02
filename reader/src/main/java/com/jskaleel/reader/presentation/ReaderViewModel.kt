@@ -204,7 +204,9 @@ class ReaderViewModel @Inject constructor(
     private fun onNavigatorReady(controller: NavigatorController) {
         navigatorController = controller
         controller.applyPreferences(_state.value.display)
-        controller.applyHighlightDecorations(_state.value.highlights)
+        viewModelScope.launch {
+            controller.applyHighlightDecorations(_state.value.highlights)
+        }
     }
 
     private fun onLocatorChanged(locator: Locator) {

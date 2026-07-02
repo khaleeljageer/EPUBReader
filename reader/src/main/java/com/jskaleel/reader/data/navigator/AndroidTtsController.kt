@@ -101,14 +101,14 @@ class AndroidTtsController(
 
     override fun setRate(rate: Float) {
         this.rate = rate.coerceIn(MIN_RATE, MAX_RATE)
-        navigator?.submitPreferences(
-            AndroidTtsPreferences(
-                language = null,
-                pitch = null,
-                voices = null,
-                speed = this.rate.toDouble()
-            )
-        )
+//        navigator?.submitPreferences(
+//            AndroidTtsPreferences(
+//                language = null,
+//                pitch = null,
+//                voices = null,
+//                speed = this.rate.toDouble()
+//            )
+//        )
     }
 
     override fun release() {
