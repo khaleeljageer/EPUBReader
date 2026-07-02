@@ -6,3 +6,10 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hiltAndroid) apply false
 }
+
+buildscript {
+    dependencies {
+        // For KSP
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.9")
+    }
+}

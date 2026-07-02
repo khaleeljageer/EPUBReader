@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import com.jskaleel.reader.api.ReaderTheme
 import com.jskaleel.reader.domain.model.ReaderPreferences
 import com.jskaleel.reader.api.ReaderLineHeight
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DisplaySheet(
     preferences: ReaderPreferences,

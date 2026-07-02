@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,6 +35,7 @@ import com.jskaleel.reader.domain.model.Bookmark
 import com.jskaleel.reader.domain.model.Highlight
 import com.jskaleel.reader.presentation.MarksTab
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MarksSheet(
     tab: MarksTab,

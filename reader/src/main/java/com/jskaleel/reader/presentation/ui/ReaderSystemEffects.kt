@@ -28,7 +28,7 @@ fun ImmersiveSystemBarsEffect(chromeVisible: Boolean) {
         val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, view)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPES
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (chromeVisible) {
             controller.show(WindowInsetsCompat.Type.systemBars())
         } else {
