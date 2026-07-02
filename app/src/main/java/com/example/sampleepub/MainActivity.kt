@@ -26,9 +26,11 @@ import com.jskaleel.reader.api.EpubReaderConfig
 import com.jskaleel.reader.api.EpubReaderContract
 import com.jskaleel.reader.api.EpubReaderInput
 import com.jskaleel.reader.api.EpubReaderResult
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.io.File
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val readerLauncher = registerForActivityResult(EpubReaderContract()) { result ->
         when (result) {
@@ -57,29 +59,29 @@ class MainActivity : ComponentActivity() {
                         Button(
                             modifier = Modifier.padding(innerPadding),
                             onClick = {
-                                scope.launch {
-                                    val uri = EpubAssetCacheCopier.copyAssetToCache(
-                                        context = context,
-                                        assetPath = "cpim_constitution_tamil.epub",
-                                        cacheFileName = "cpim_constitution_tamil",
-                                    )
-
-                                    readerLauncher.launch(
-                                        EpubReaderInput(
-                                            bookId = "cpim_constitution_tamil",
-                                            uri = uri
-                                        )
-                                    )
-                                }
-
-//                                val file = copyAssetToCache(context, "cpim_constitution_tamil.epub")
-//                                readerLauncher.launch(
-//                                    EpubReaderInput(
-//                                        bookId = "cpim_constitution_tamil",
-//                                        uri = Uri.fromFile(file),          // file:// URI
-//                                        config = EpubReaderConfig()        // defaults: terracotta accent, light theme
+//                                scope.launch {
+//                                    val uri = EpubAssetCacheCopier.copyAssetToCache(
+//                                        context = context,
+//                                        assetPath = "cpim_constitution_tamil.epub",
+//                                        cacheFileName = "cpim_constitution_tamil",
 //                                    )
-//                                )
+//
+//                                    readerLauncher.launch(
+//                                        EpubReaderInput(
+//                                            bookId = "cpim_constitution_tamil",
+//                                            uri = uri
+//                                        )
+//                                    )
+//                                }
+
+                                val file = copyAssetToCache(context, "cpim_constitution_tamil.epub")
+                                readerLauncher.launch(
+                                    EpubReaderInput(
+                                        bookId = "cpim_constitution_tamil",
+                                        uri = Uri.fromFile(file),          // file:// URI
+                                        config = EpubReaderConfig()        // defaults: terracotta accent, light theme
+                                    )
+                                )
                             }) {
                             Text(
                                 text = "Open Book",
@@ -89,29 +91,29 @@ class MainActivity : ComponentActivity() {
                         Spacer(Modifier.height(10.dp))
 
                         Button(modifier = Modifier.padding(innerPadding), onClick = {
-                            scope.launch {
-                                val uri = EpubAssetCacheCopier.copyAssetToCache(
-                                    context = context,
-                                    assetPath = "dheerkadharisi.epub",
-                                    cacheFileName = "dheerkadharisi",
-                                )
-
-                                readerLauncher.launch(
-                                    EpubReaderInput(
-                                        bookId = "dheerkadharisi",
-                                        uri = uri
-                                    )
-                                )
-                            }
-//
-//                            val file = copyAssetToCache(context, "dheerkadharisi.epub")
-//                            readerLauncher.launch(
-//                                EpubReaderInput(
-//                                    bookId = "dheerkadharisi",
-//                                    uri = Uri.fromFile(file),          // file:// URI
-//                                    config = EpubReaderConfig()        // defaults: terracotta accent, light theme
+//                            scope.launch {
+//                                val uri = EpubAssetCacheCopier.copyAssetToCache(
+//                                    context = context,
+//                                    assetPath = "dheerkadharisi.epub",
+//                                    cacheFileName = "dheerkadharisi",
 //                                )
-//                            )
+//
+//                                readerLauncher.launch(
+//                                    EpubReaderInput(
+//                                        bookId = "dheerkadharisi",
+//                                        uri = uri
+//                                    )
+//                                )
+//                            }
+//
+                            val file = copyAssetToCache(context, "dheerkadharisi.epub")
+                            readerLauncher.launch(
+                                EpubReaderInput(
+                                    bookId = "dheerkadharisi",
+                                    uri = Uri.fromFile(file),          // file:// URI
+                                    config = EpubReaderConfig()        // defaults: terracotta accent, light theme
+                                )
+                            )
                         }) {
                             Text(
                                 text = "Open Book",

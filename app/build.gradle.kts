@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hiltAndroid)
 }
 
 android {
@@ -57,4 +59,8 @@ dependencies {
 
     implementation(project(":reader"))
     coreLibraryDesugaring(libs.desugar.jdk.libs)   // add this
+
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
 }
