@@ -9,6 +9,9 @@ sealed interface ReaderEffect {
 
     data class ShowMessage(val message: String) : ReaderEffect
 
+    /** Copy selected/annotation text to the clipboard — handled by the Activity, which has Context. */
+    data class CopyToClipboard(val text: String) : ReaderEffect
+
     /** The screen should call finish() with this as the result payload. */
     data class Finish(val lastLocatorJson: String?) : ReaderEffect
 }

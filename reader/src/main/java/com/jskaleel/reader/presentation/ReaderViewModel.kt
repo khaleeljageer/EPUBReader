@@ -32,14 +32,19 @@ import com.jskaleel.reader.domain.model.OpenPublicationResult
 import com.jskaleel.reader.domain.model.ReaderPreferences
 import com.jskaleel.reader.domain.model.toReaderPreferences
 import com.jskaleel.reader.domain.navigator.NavigatorController
+import com.jskaleel.reader.domain.usecase.AddHighlightUseCase
+import com.jskaleel.reader.domain.usecase.DeleteBookmarkUseCase
 import com.jskaleel.reader.domain.usecase.GetLastReadingPositionUseCase
 import com.jskaleel.reader.domain.usecase.ObserveBookmarksUseCase
 import com.jskaleel.reader.domain.usecase.ObserveHighlightsUseCase
 import com.jskaleel.reader.domain.usecase.ObservePreferencesUseCase
 import com.jskaleel.reader.domain.usecase.OpenPublicationUseCase
+import com.jskaleel.reader.domain.usecase.RecolorHighlightUseCase
+import com.jskaleel.reader.domain.usecase.RemoveHighlightUseCase
 import com.jskaleel.reader.domain.usecase.SavePreferencesUseCase
 import com.jskaleel.reader.domain.usecase.SaveReadingPositionUseCase
 import com.jskaleel.reader.domain.usecase.ToggleBookmarkUseCase
+import com.jskaleel.reader.domain.usecase.UpdateHighlightNoteUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +73,12 @@ class ReaderViewModel @Inject constructor(
     private val saveReadingPosition: SaveReadingPositionUseCase,
     private val observeBookmarks: ObserveBookmarksUseCase,
     private val toggleBookmarkUseCase: ToggleBookmarkUseCase,
+    private val deleteBookmarkUseCase: DeleteBookmarkUseCase,
     private val observeHighlights: ObserveHighlightsUseCase,
+    private val addHighlightUseCase: AddHighlightUseCase,
+    private val removeHighlightUseCase: RemoveHighlightUseCase,
+    private val recolorHighlightUseCase: RecolorHighlightUseCase,
+    private val updateHighlightNoteUseCase: UpdateHighlightNoteUseCase,
     private val observePreferences: ObservePreferencesUseCase,
     private val savePreferences: SavePreferencesUseCase,
 ) : ViewModel() {
@@ -97,7 +107,10 @@ class ReaderViewModel @Inject constructor(
             .launchIn(viewModelScope)
 
         observeHighlights(bookId)
-            .onEach { list -> _state.update { it.copy(highlights = list) } }
+            .onEach { list ->
+                _state.update { it.copy(highlights = list) }
+                navigatorController?.applyHighlightDecorations(list)
+            }
             .launchIn(viewModelScope)
 
         observePreferences(bookId, fallback = config.toReaderPreferences())
@@ -131,6 +144,18 @@ class ReaderViewModel @Inject constructor(
             is ReaderIntent.OnTocEntrySelected -> onTocEntrySelected(intent.href)
             is ReaderIntent.OnSearchQueryChanged -> onSearchQueryChanged(intent.query)
             is ReaderIntent.OnSearchResultSelected -> onSearchResultSelected(intent.locatorJson)
+            ReaderIntent.OnSelectionActionInvoked -> onSelectionActionInvoked()
+            is ReaderIntent.OnHighlightActivated -> onHighlightActivated(intent.highlightId)
+            is ReaderIntent.OnHighlightColorPicked -> onHighlightColorPicked(intent.tint)
+            ReaderIntent.OnCopySelection -> onCopySelection()
+            ReaderIntent.OnAddNoteRequested -> onAddNoteRequested()
+            is ReaderIntent.OnNoteSaved -> onNoteSaved(intent.note)
+            ReaderIntent.OnNoteEditorDismissed -> _state.update { it.copy(noteEditorHighlightId = null) }
+            is ReaderIntent.OnRemoveHighlight -> onRemoveHighlight(intent.highlightId)
+            ReaderIntent.OnSelectionDismissed -> onSelectionDismissed()
+            is ReaderIntent.OnMarksTabChanged -> _state.update { it.copy(marksTab = intent.tab) }
+            is ReaderIntent.OnBookmarkSelected -> onSearchResultSelected(intent.locatorJson)
+            is ReaderIntent.OnDeleteBookmark -> viewModelScope.launch { deleteBookmarkUseCase(intent.bookmarkId) }
             is ReaderIntent.OnBrightnessChanged -> _state.update { it.copy(brightness = intent.value) }
             ReaderIntent.Close -> onClose()
         }
@@ -168,6 +193,7 @@ class ReaderViewModel @Inject constructor(
     private fun onNavigatorReady(controller: NavigatorController) {
         navigatorController = controller
         controller.applyPreferences(_state.value.display)
+        controller.applyHighlightDecorations(_state.value.highlights)
     }
 
     private fun onLocatorChanged(locator: Locator) {
@@ -205,6 +231,105 @@ class ReaderViewModel @Inject constructor(
         _state.update { it.copy(display = preferences) }
         navigatorController?.applyPreferences(preferences)
         viewModelScope.launch { savePreferences(bookId, preferences) }
+    }
+
+    /**
+     * The navigator's selection menu fired "Highlight". Read the selection now (before it can
+     * be cleared) and stash it so the popover can offer a color. The selection is intentionally
+     * NOT yet persisted — nothing is written until the reader picks a color.
+     */
+    private fun onSelectionActionInvoked() {
+        val controller = navigatorController ?: return
+        viewModelScope.launch {
+            val selection = controller.currentSelection() ?: return@launch
+            _state.update { it.copy(pendingSelection = selection, activeHighlightId = null) }
+        }
+    }
+
+    private fun onHighlightActivated(highlightId: String) {
+        _state.update { it.copy(activeHighlightId = highlightId, pendingSelection = null) }
+    }
+
+    private fun onHighlightColorPicked(tint: Long) {
+        val state = _state.value
+        when {
+            // New highlight from a fresh selection.
+            state.pendingSelection != null -> {
+                val selection = state.pendingSelection
+                viewModelScope.launch {
+                    addHighlightUseCase(
+                        bookId = bookId,
+                        locatorJson = selection.locatorJson,
+                        quote = selection.quote,
+                        tint = tint,
+                    )
+                }
+                navigatorController?.clearSelection()
+                _state.update { it.copy(pendingSelection = null) }
+            }
+            // Recolor an existing highlight in place (same id, via repository upsert).
+            state.activeHighlightId != null -> {
+                val id = state.activeHighlightId
+                viewModelScope.launch { recolorHighlightUseCase(id, tint) }
+                _state.update { it.copy(activeHighlightId = null) }
+            }
+        }
+    }
+
+    private fun onCopySelection() {
+        val text = _state.value.pendingSelection?.quote
+            ?: _state.value.highlights.firstOrNull { it.id == _state.value.activeHighlightId }?.quote
+        if (!text.isNullOrBlank()) {
+            _effects.trySend(ReaderEffect.CopyToClipboard(text))
+        }
+        navigatorController?.clearSelection()
+        _state.update { it.copy(pendingSelection = null, activeHighlightId = null) }
+    }
+
+    /**
+     * "Note" was tapped. A note attaches to a highlight, so if the reader is noting a fresh
+     * selection we first create a default (yellow) highlight to attach it to, then open the
+     * editor on that highlight's id.
+     */
+    private fun onAddNoteRequested() {
+        val state = _state.value
+        when {
+            state.activeHighlightId != null -> {
+                _state.update { it.copy(noteEditorHighlightId = state.activeHighlightId, activeHighlightId = null) }
+            }
+            state.pendingSelection != null -> {
+                val selection = state.pendingSelection
+                viewModelScope.launch {
+                    val created = addHighlightUseCase(
+                        bookId = bookId,
+                        locatorJson = selection.locatorJson,
+                        quote = selection.quote,
+                        tint = DEFAULT_HIGHLIGHT_TINT,
+                    )
+                    _state.update { it.copy(pendingSelection = null, noteEditorHighlightId = created.id) }
+                }
+                navigatorController?.clearSelection()
+            }
+        }
+    }
+
+    private fun onNoteSaved(note: String) {
+        val highlightId = _state.value.noteEditorHighlightId ?: return
+        viewModelScope.launch {
+            updateHighlightNoteUseCase(highlightId, note.ifBlank { null })
+        }
+        _state.update { it.copy(noteEditorHighlightId = null) }
+    }
+
+    private fun onRemoveHighlight(highlightId: String) {
+        viewModelScope.launch { removeHighlightUseCase(highlightId) }
+        navigatorController?.clearSelection()
+        _state.update { it.copy(activeHighlightId = null, pendingSelection = null) }
+    }
+
+    private fun onSelectionDismissed() {
+        navigatorController?.clearSelection()
+        _state.update { it.copy(pendingSelection = null, activeHighlightId = null) }
     }
 
     /** Closing the Search sheet cancels any in-flight search rather than leaving it running unseen. */
@@ -319,6 +444,8 @@ class ReaderViewModel @Inject constructor(
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 300L
         const val MAX_SEARCH_RESULTS = 500
+        /** Yellow — matches HighlightSwatches.YELLOW; the default when a note is created from a raw selection. */
+        const val DEFAULT_HIGHLIGHT_TINT: Long = 0xFFFFD54F
     }
 }
 

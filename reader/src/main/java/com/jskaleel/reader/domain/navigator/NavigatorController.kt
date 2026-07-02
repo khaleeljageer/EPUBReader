@@ -12,7 +12,9 @@
  */
 package com.jskaleel.reader.domain.navigator
 
+import com.jskaleel.reader.domain.model.Highlight
 import com.jskaleel.reader.domain.model.ReaderPreferences
+import com.jskaleel.reader.domain.model.ReaderSelection
 import kotlinx.coroutines.flow.StateFlow
 import org.readium.r2.shared.publication.Locator
 
@@ -32,4 +34,17 @@ interface NavigatorController {
 
     /** Applies a காட்சி (Display sheet) change to the live navigator immediately. */
     fun applyPreferences(preferences: ReaderPreferences)
+
+    /**
+     * Renders [highlights] as decorations over the text. Called with the full current set each
+     * time it changes (Readium's applyDecorations replaces a whole decoration group), so adds,
+     * removes, and recolors all flow through this one call.
+     */
+    fun applyHighlightDecorations(highlights: List<Highlight>)
+
+    /** The current text selection, or null if nothing is selected. Read before clearing. */
+    suspend fun currentSelection(): ReaderSelection?
+
+    /** Dismisses the active text selection in the navigator. */
+    fun clearSelection()
 }

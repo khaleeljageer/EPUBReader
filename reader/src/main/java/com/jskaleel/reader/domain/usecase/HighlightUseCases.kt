@@ -49,6 +49,16 @@ class UpdateHighlightNoteUseCase @Inject constructor(
     }
 }
 
+/** Changes an existing highlight's color in place (same id), used by the popover's recolor swatches. */
+class RecolorHighlightUseCase @Inject constructor(
+    private val repository: HighlightRepository,
+) {
+    suspend operator fun invoke(highlightId: String, tint: Long) {
+        val existing = repository.highlight(highlightId) ?: return
+        repository.upsertHighlight(existing.copy(tint = tint))
+    }
+}
+
 class RemoveHighlightUseCase @Inject constructor(
     private val repository: HighlightRepository,
 ) {

@@ -12,6 +12,7 @@ import com.jskaleel.reader.api.EpubReaderConfig
 import com.jskaleel.reader.domain.model.Bookmark
 import com.jskaleel.reader.domain.model.Highlight
 import com.jskaleel.reader.domain.model.ReaderPreferences
+import com.jskaleel.reader.domain.model.ReaderSelection
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 
@@ -34,6 +35,17 @@ data class ReaderState(
     val searchQuery: String = "",
     val searchResults: List<SearchResult> = emptyList(),
     val isSearching: Boolean = false,
+    /**
+     * A just-made text selection awaiting a highlight action, or null. Drives the selection
+     * popover (4 colors / note / copy). Distinct from [activeHighlightId], which is an
+     * already-saved highlight the reader tapped to edit.
+     */
+    val pendingSelection: ReaderSelection? = null,
+    /** An existing highlight the reader tapped, opened for recolor/note/remove. */
+    val activeHighlightId: String? = null,
+    /** Non-null while the note editor is open, holding the highlight id being annotated. */
+    val noteEditorHighlightId: String? = null,
+    val marksTab: MarksTab = MarksTab.HIGHLIGHTS,
     /**
      * Drives the immersive reading mode (top bar / bottom toolbar / system bars) Phase 4
      * renders. Center-tap toggles it; edge taps for page-turns never touch this flag.

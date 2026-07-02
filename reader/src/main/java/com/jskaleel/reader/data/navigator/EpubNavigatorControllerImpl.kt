@@ -11,21 +11,31 @@
  * CAVEAT: the exact go/goForward/goBackward signature (parameter order, whether `animated`
  * has a default) could not be verified against a live Gradle build in this environment. The
  * shape used below — (locator?, animated, completion) -> Boolean, completion invoked once the
- * turn completes — matches the Readium Kotlin Navigator interface as documented. Treat this
- * file as the first thing to check against your project's actual readium-navigator 3.1.2 jar
- * if Phase 4's on-device smoke test doesn't compile.
+ * turn completes — matches the Readium Kotlin Navigator interface as documented. The same
+ * caveat applies to the Phase 6 additions: applyDecorations(list, group), currentSelection():
+ * Selection?, clearSelection(), and Decoration.Style.Highlight/Underline(tint: Int). Treat
+ * this file as the first thing to check against your project's actual readium-navigator 3.1.2
+ * jar if a later on-device smoke test doesn't compile — the decoration/selection method names
+ * are stable across Readium 3.x but the exact package of `Decoration` (navigator root vs
+ * navigator.preferences) has moved between minor versions.
  */
 package com.jskaleel.reader.data.navigator
 
 import com.jskaleel.reader.data.engine.ReaderPreferenceMapper
+import com.jskaleel.reader.domain.model.Highlight
+import com.jskaleel.reader.domain.model.HighlightStyle
 import com.jskaleel.reader.domain.model.ReaderPreferences
+import com.jskaleel.reader.domain.model.ReaderSelection
 import com.jskaleel.reader.domain.navigator.NavigatorController
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
+
+private const val HIGHLIGHT_GROUP = "highlights"
 
 @OptIn(ExperimentalReadiumApi::class)
 class EpubNavigatorControllerImpl(
@@ -52,6 +62,39 @@ class EpubNavigatorControllerImpl(
     override fun applyPreferences(preferences: ReaderPreferences) {
         fragment.submitPreferences(ReaderPreferenceMapper.toEpub(preferences))
     }
+
+    override fun applyHighlightDecorations(highlights: List<Highlight>) {
+        val decorations = highlights.mapNotNull { highlight ->
+            val locator = highlight.locatorJson.toLocatorOrNull() ?: return@mapNotNull null
+            Decoration(
+                id = highlight.id,
+                locator = locator,
+                style = when (highlight.style) {
+                    HighlightStyle.HIGHLIGHT -> Decoration.Style.Highlight(tint = highlight.tint.toInt())
+                    HighlightStyle.UNDERLINE -> Decoration.Style.Underline(tint = highlight.tint.toInt())
+                },
+            )
+        }
+        // Replaces the whole "highlights" group each call — adds/removes/recolors all covered.
+        fragment.applyDecorations(decorations, HIGHLIGHT_GROUP)
+    }
+
+    override suspend fun currentSelection(): ReaderSelection? {
+        val selection = fragment.currentSelection() ?: return null
+        val quote = selection.locator.text.highlight.orEmpty()
+        if (quote.isBlank()) return null
+        return ReaderSelection(
+            locatorJson = selection.locator.toJSON().toString(),
+            quote = quote,
+        )
+    }
+
+    override fun clearSelection() {
+        fragment.clearSelection()
+    }
+
+    private fun String.toLocatorOrNull(): Locator? =
+        runCatching { Locator.fromJSON(org.json.JSONObject(this)) }.getOrNull()
 
     /**
      * Converts a "(completion) -> Boolean" navigator call into a single suspend result.

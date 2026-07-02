@@ -107,8 +107,16 @@ lives in the library.
   Phase 6's Marks sheet, which is where the mockup's bookmark list actually lives — flagged
   here since the original roadmap line for this phase read "TOC, search, bookmarks" and this
   is a scoping clarification, not a dropped feature.
-- **Phase 6 — annotation:** selection → highlight popover (4 colors, note, copy, remove),
-  decoration rendering, Marks sheet.
+- **Phase 6 — annotation (delivered):** selection→highlight via the navigator's selection
+  action menu (`HighlightSelectionActionModeCallback`) → `currentSelection()` → `HighlightPopover`
+  (4 color swatches + note + copy, plus remove when editing an existing highlight); decoration
+  rendering through `NavigatorController.applyHighlightDecorations()` (reapplied on every
+  highlights-set change and on navigator-ready); tap-an-existing-highlight via a
+  `DecorableNavigator.Listener`; `NoteEditorSheet`; and `MarksSheet` (tabbed
+  highlights/notes/bookmarks — where bookmark browsing/jump/delete lands, as flagged in Phase 5).
+  Recolor-in-place uses a dedicated `RecolorHighlightUseCase`. The குறிப்புகள் toolbar icon and
+  top-bar search icon are now both live; only வாசி (TTS) remains disabled. Copy routes through a
+  `ReaderEffect.CopyToClipboard` handled by the Activity (which has `Context`).
 - **Phase 7 — TTS + Tamil typography:** `TtsController`, வாசி bar with speed + highlight
   follow, bundled Tamil fonts via `addFontFamilyDeclaration`.
 - **Phase 8 — tests + sample + README:** unit tests (mapper, use cases, reducer, DAO),

@@ -52,6 +52,47 @@ sealed interface ReaderIntent {
     /** A Search sheet result row tap. */
     data class OnSearchResultSelected(val locatorJson: String) : ReaderIntent
 
+    // --- Annotation (Phase 6) ---
+
+    /** Fired from the navigator's selection action menu ("Highlight"). Reads currentSelection(). */
+    data object OnSelectionActionInvoked : ReaderIntent
+
+    /** An existing highlight decoration was tapped in the text. */
+    data class OnHighlightActivated(val highlightId: String) : ReaderIntent
+
+    /**
+     * A color swatch tapped in the selection popover. Applies to the pending selection (create
+     * a new highlight) or to the active highlight (recolor), whichever is set.
+     */
+    data class OnHighlightColorPicked(val tint: Long) : ReaderIntent
+
+    /** "Copy" in the selection popover. */
+    data object OnCopySelection : ReaderIntent
+
+    /** "Note" in the selection/highlight popover — opens the note editor. */
+    data object OnAddNoteRequested : ReaderIntent
+
+    /** Save the note editor's text onto the highlight it was opened for. */
+    data class OnNoteSaved(val note: String) : ReaderIntent
+
+    /** Close the note editor without saving. */
+    data object OnNoteEditorDismissed : ReaderIntent
+
+    /** "Remove highlight" — from the popover (active highlight) or a Marks list row. */
+    data class OnRemoveHighlight(val highlightId: String) : ReaderIntent
+
+    /** Dismiss the selection/highlight popover without acting. */
+    data object OnSelectionDismissed : ReaderIntent
+
+    /** Switch tabs in the Marks sheet. */
+    data class OnMarksTabChanged(val tab: MarksTab) : ReaderIntent
+
+    /** A bookmark row tapped in the Marks sheet — jump to it. */
+    data class OnBookmarkSelected(val locatorJson: String) : ReaderIntent
+
+    /** Delete a bookmark from the Marks sheet. */
+    data class OnDeleteBookmark(val bookmarkId: String) : ReaderIntent
+
     /** The brightness slider on the Display sheet. */
     data class OnBrightnessChanged(val value: Float) : ReaderIntent
 

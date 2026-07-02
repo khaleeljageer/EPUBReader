@@ -17,15 +17,28 @@
  * API confirmed against readium-kotlin-toolkit 3.1.2: createFragmentFactory(initialLocator,
  * initialPreferences, listener, configuration) and the resulting EpubNavigatorFragment exposing
  * currentLocator: StateFlow<Locator>, go/goForward/goBackward, and submitPreferences.
+ *
+ * PHASE 6 CAVEAT (not verified against a live build here): the annotation wiring assumes
+ * Configuration exposes `selectionActionModeCallback: ActionMode.Callback?` and
+ * `decorationTemplates: HtmlDecorationTemplates` (with `HtmlDecorationTemplates.defaultTemplates()`
+ * covering Highlight+Underline), and that the fragment exposes
+ * `addDecorationListener(group, DecorableNavigator.Listener)` with
+ * `Listener.onDecorationActivated(event): Boolean`. These are stable Readium 3.x concepts, but
+ * the exact factory-name / event-shape has shifted across minor versions — if selection or
+ * highlight-tap doesn't work on-device, verify these three call sites first.
  */
 package com.jskaleel.reader.presentation.ui
 
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,8 +53,10 @@ import com.jskaleel.reader.domain.model.ReaderPreferences
 import com.jskaleel.reader.domain.navigator.NavigatorController
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.html.HtmlDecorationTemplates
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -50,6 +65,7 @@ import org.readium.r2.shared.util.Url
 import org.readium.r2.shared.util.data.ReadError
 
 private const val NAVIGATOR_TAG = "reader_epub_navigator"
+private const val HIGHLIGHT_GROUP = "highlights"
 
 @OptIn(ExperimentalReadiumApi::class)
 @Composable
@@ -60,6 +76,8 @@ fun NavigatorFragmentHost(
     initialPreferences: ReaderPreferences,
     onNavigatorReady: (NavigatorController) -> Unit,
     onLocatorChanged: (Locator) -> Unit,
+    onSelectionActionInvoked: () -> Unit = {},
+    onHighlightActivated: (String) -> Unit = {},
     onResourceLoadFailed: (String) -> Unit = {},
     onExternalLinkActivated: (String) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -69,11 +87,19 @@ fun NavigatorFragmentHost(
     val containerId = remember { View.generateViewId() }
     val factory = remember(publication) { EpubNavigatorFactory(publication) }
 
+    // rememberUpdatedState so the selection callback captured by the (remembered) ActionMode
+    // callback always calls the latest lambda, without rebuilding the fragment config.
+    val currentOnSelection by rememberUpdatedState(onSelectionActionInvoked)
+
     val listener = remember(onResourceLoadFailed, onExternalLinkActivated) {
         ForwardingNavigatorListener(
             onResourceLoadFailed = onResourceLoadFailed,
             onExternalLinkActivated = onExternalLinkActivated,
         )
+    }
+
+    val selectionCallback = remember {
+        HighlightSelectionActionModeCallback(onHighlight = { currentOnSelection() })
     }
 
     AndroidView(
@@ -88,6 +114,8 @@ fun NavigatorFragmentHost(
                     listener = listener,
                     configuration = EpubNavigatorFragment.Configuration {
                         servedAssets = config.servedAssetGlobs
+                        selectionActionModeCallback = selectionCallback
+                        decorationTemplates = HtmlDecorationTemplates.defaultTemplates()
                     },
                 )
                 fm.commit {
@@ -105,6 +133,17 @@ fun NavigatorFragmentHost(
         val controller = EpubNavigatorControllerImpl(frag)
         onNavigatorReady(controller)
 
+        // Notify when an existing highlight decoration is tapped.
+        frag.addDecorationListener(
+            HIGHLIGHT_GROUP,
+            object : DecorableNavigator.Listener {
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    onHighlightActivated(event.decoration.id)
+                    return true
+                }
+            },
+        )
+
         frag.currentLocator
             .flowWithLifecycle(activity.lifecycle)
             .onEach(onLocatorChanged)
@@ -118,6 +157,38 @@ fun NavigatorFragmentHost(
                 fm.findFragmentByTag(NAVIGATOR_TAG)?.let { f -> fm.commit { remove(f) } }
             }
         }
+    }
+}
+
+/**
+ * Replaces the WebView's native text-selection contextual menu with a single "Highlight" action.
+ * Tapping it invokes [onHighlight] (which the ViewModel turns into "read currentSelection() and
+ * show the color popover") and finishes the action mode. Copy stays available through the
+ * popover rather than here, to keep this menu to one tap.
+ */
+private class HighlightSelectionActionModeCallback(
+    private val onHighlight: () -> Unit,
+) : ActionMode.Callback {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        menu.add(0, MENU_HIGHLIGHT, 0, "Highlight")
+        return true
+    }
+
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean =
+        if (item.itemId == MENU_HIGHLIGHT) {
+            onHighlight()
+            mode.finish()
+            true
+        } else {
+            false
+        }
+
+    override fun onDestroyActionMode(mode: ActionMode) = Unit
+
+    private companion object {
+        const val MENU_HIGHLIGHT = 1
     }
 }
 

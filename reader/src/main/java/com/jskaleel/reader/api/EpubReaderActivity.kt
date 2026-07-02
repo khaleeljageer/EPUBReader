@@ -8,6 +8,8 @@
  */
 package com.jskaleel.reader.api
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.addCallback
@@ -37,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,8 +51,11 @@ import com.jskaleel.reader.presentation.ReaderViewModel
 import com.jskaleel.reader.presentation.ui.BrightnessOverrideEffect
 import com.jskaleel.reader.presentation.ui.ChromeColors
 import com.jskaleel.reader.presentation.ui.DisplaySheet
+import com.jskaleel.reader.presentation.ui.HighlightPopover
 import com.jskaleel.reader.presentation.ui.ImmersiveSystemBarsEffect
+import com.jskaleel.reader.presentation.ui.MarksSheet
 import com.jskaleel.reader.presentation.ui.NavigatorFragmentHost
+import com.jskaleel.reader.presentation.ui.NoteEditorSheet
 import com.jskaleel.reader.presentation.ui.ReaderBottomToolbar
 import com.jskaleel.reader.presentation.ui.ReaderTopBar
 import com.jskaleel.reader.presentation.ui.SearchSheet
@@ -100,12 +106,18 @@ private fun ReaderRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is ReaderEffect.Finish -> onFinish(effect.lastLocatorJson)
                 is ReaderEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
+                is ReaderEffect.CopyToClipboard -> {
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("quote", effect.text))
+                    snackbarHostState.showSnackbar("நகலெடுக்கப்பட்டது")
+                }
             }
         }
     }
@@ -155,6 +167,8 @@ private fun ReaderScreen(
                         initialPreferences = state.display,
                         onNavigatorReady = { controller -> onIntent(ReaderIntent.OnNavigatorReady(controller)) },
                         onLocatorChanged = { locator -> onIntent(ReaderIntent.OnLocatorChanged(locator)) },
+                        onSelectionActionInvoked = { onIntent(ReaderIntent.OnSelectionActionInvoked) },
+                        onHighlightActivated = { id -> onIntent(ReaderIntent.OnHighlightActivated(id)) },
                         modifier = Modifier.fillMaxSize(),
                     )
 
@@ -196,6 +210,7 @@ private fun ReaderScreen(
                             colors = colors,
                             onOpenToc = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.TOC)) },
                             onOpenDisplay = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.DISPLAY)) },
+                            onOpenMarks = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.MARKS)) },
                             modifier = Modifier.background(colors.background),
                         )
                     }
@@ -231,7 +246,47 @@ private fun ReaderScreen(
             onDismiss = { onIntent(ReaderIntent.CloseSheet) },
         )
 
+        ReaderSheet.MARKS -> MarksSheet(
+            tab = state.marksTab,
+            highlights = state.highlights,
+            bookmarks = state.bookmarks,
+            colors = colors,
+            onTabChange = { tab -> onIntent(ReaderIntent.OnMarksTabChanged(tab)) },
+            onHighlightSelected = { locatorJson -> onIntent(ReaderIntent.OnSearchResultSelected(locatorJson)) },
+            onRemoveHighlight = { id -> onIntent(ReaderIntent.OnRemoveHighlight(id)) },
+            onBookmarkSelected = { locatorJson -> onIntent(ReaderIntent.OnBookmarkSelected(locatorJson)) },
+            onDeleteBookmark = { id -> onIntent(ReaderIntent.OnDeleteBookmark(id)) },
+            onDismiss = { onIntent(ReaderIntent.CloseSheet) },
+        )
+
         null -> Unit
+    }
+
+    // Selection / highlight-edit popover: shown when a fresh selection is pending OR an existing
+    // highlight was tapped. Suppressed while the note editor is open (that's a fuller surface).
+    val showPopover = (state.pendingSelection != null || state.activeHighlightId != null) &&
+        state.noteEditorHighlightId == null
+    if (showPopover) {
+        HighlightPopover(
+            colors = colors,
+            isEditingExisting = state.activeHighlightId != null,
+            onColorPicked = { tint -> onIntent(ReaderIntent.OnHighlightColorPicked(tint)) },
+            onNote = { onIntent(ReaderIntent.OnAddNoteRequested) },
+            onCopy = { onIntent(ReaderIntent.OnCopySelection) },
+            onRemove = { state.activeHighlightId?.let { onIntent(ReaderIntent.OnRemoveHighlight(it)) } },
+            onDismiss = { onIntent(ReaderIntent.OnSelectionDismissed) },
+        )
+    }
+
+    state.noteEditorHighlightId?.let { highlightId ->
+        val target = state.highlights.firstOrNull { it.id == highlightId }
+        NoteEditorSheet(
+            initialNote = target?.note.orEmpty(),
+            quote = target?.quote.orEmpty(),
+            colors = colors,
+            onSave = { note -> onIntent(ReaderIntent.OnNoteSaved(note)) },
+            onDismiss = { onIntent(ReaderIntent.OnNoteEditorDismissed) },
+        )
     }
 }
 
