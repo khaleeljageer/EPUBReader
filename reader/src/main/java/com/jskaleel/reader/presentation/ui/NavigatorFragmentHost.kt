@@ -113,9 +113,12 @@ fun NavigatorFragmentHost(
                     initialPreferences = ReaderPreferenceMapper.toEpub(initialPreferences),
                     listener = listener,
                     configuration = EpubNavigatorFragment.Configuration {
-                        servedAssets = config.servedAssetGlobs
+                        // Always serve bundled fonts (plus any host-provided globs) so the
+                        // Display sheet's Tamil/dyslexic font choices can actually load.
+                        servedAssets = config.servedAssetGlobs + FONT_ASSETS_GLOB
                         selectionActionModeCallback = selectionCallback
                         decorationTemplates = HtmlDecorationTemplates.defaultTemplates()
+                        addBundledFontFamilies()
                     },
                 )
                 fm.commit {

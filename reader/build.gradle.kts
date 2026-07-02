@@ -120,8 +120,8 @@ dependencies {
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)
     implementation(libs.readium.navigator)
-    // Enabled in Phase 7 (TTS / வாசி):
-    // implementation(libs.readium.navigator.media.tts)
+    // Phase 7 (TTS / வாசி):
+    implementation(libs.readium.navigator.media.tts)
     //
     // Deliberately NOT included (the old :epub module pulled these in):
     //   readium-lcp, media3 bundle, paging, datastore, joda-time, timber, browser, coil, retrofit

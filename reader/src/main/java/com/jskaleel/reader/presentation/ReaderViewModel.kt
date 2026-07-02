@@ -32,6 +32,8 @@ import com.jskaleel.reader.domain.model.OpenPublicationResult
 import com.jskaleel.reader.domain.model.ReaderPreferences
 import com.jskaleel.reader.domain.model.toReaderPreferences
 import com.jskaleel.reader.domain.navigator.NavigatorController
+import com.jskaleel.reader.domain.navigator.TtsController
+import com.jskaleel.reader.domain.navigator.TtsControllerFactory
 import com.jskaleel.reader.domain.usecase.AddHighlightUseCase
 import com.jskaleel.reader.domain.usecase.DeleteBookmarkUseCase
 import com.jskaleel.reader.domain.usecase.GetLastReadingPositionUseCase
@@ -81,6 +83,7 @@ class ReaderViewModel @Inject constructor(
     private val updateHighlightNoteUseCase: UpdateHighlightNoteUseCase,
     private val observePreferences: ObservePreferencesUseCase,
     private val savePreferences: SavePreferencesUseCase,
+    private val ttsControllerFactory: TtsControllerFactory,
 ) : ViewModel() {
 
     private val bookId: String = savedStateHandle.requireString(EpubReaderContract.EXTRA_BOOK_ID)
@@ -100,6 +103,9 @@ class ReaderViewModel @Inject constructor(
     /** Debounced so search doesn't re-run the (potentially expensive) publication scan per keystroke. */
     private val searchQueryFlow = MutableStateFlow("")
     private var searchIterator: SearchIterator? = null
+
+    /** Created lazily the first time வாசி is started; released in onCleared. */
+    private var ttsController: TtsController? = null
 
     init {
         observeBookmarks(bookId)
@@ -156,6 +162,10 @@ class ReaderViewModel @Inject constructor(
             is ReaderIntent.OnMarksTabChanged -> _state.update { it.copy(marksTab = intent.tab) }
             is ReaderIntent.OnBookmarkSelected -> onSearchResultSelected(intent.locatorJson)
             is ReaderIntent.OnDeleteBookmark -> viewModelScope.launch { deleteBookmarkUseCase(intent.bookmarkId) }
+            ReaderIntent.StartTts -> onStartTts()
+            ReaderIntent.ToggleTtsPlayback -> onToggleTtsPlayback()
+            is ReaderIntent.SetTtsRate -> onSetTtsRate(intent.rate)
+            ReaderIntent.StopTts -> onStopTts()
             is ReaderIntent.OnBrightnessChanged -> _state.update { it.copy(brightness = intent.value) }
             ReaderIntent.Close -> onClose()
         }
@@ -421,16 +431,61 @@ class ReaderViewModel @Inject constructor(
     }
 
     /**
+     * First tap of வாசி: lazily build the TTS controller, wire its two observable streams into
+     * state + page-follow, then start reading from the current position.
+     */
+    private fun onStartTts() {
+        val publication = _state.value.publication ?: return
+        if (ttsController == null) {
+            val controller = ttsControllerFactory.create(publication) ?: run {
+                _effects.trySend(ReaderEffect.ShowMessage("இந்த சாதனத்தில் வாசிப்பு ஆதரிக்கப்படவில்லை."))
+                return
+            }
+            ttsController = controller
+
+            controller.isPlaying
+                .onEach { playing -> _state.update { it.copy(ttsPlaying = playing) } }
+                .launchIn(viewModelScope)
+
+            // Page-follow: keep the visible page on whatever passage is being spoken.
+            controller.speakingLocator
+                .onEach { locator -> if (locator != null) navigatorController?.go(locator, animated = false) }
+                .launchIn(viewModelScope)
+        }
+
+        _state.update { it.copy(ttsActive = true) }
+        viewModelScope.launch { ttsController?.start(fromLocator = _state.value.currentLocator) }
+    }
+
+    private fun onToggleTtsPlayback() {
+        val controller = ttsController ?: return
+        if (_state.value.ttsPlaying) controller.pause() else controller.play()
+    }
+
+    private fun onSetTtsRate(rate: Float) {
+        _state.update { it.copy(ttsRate = rate) }
+        ttsController?.setRate(rate)
+    }
+
+    private fun onStopTts() {
+        ttsController?.stop()
+        _state.update { it.copy(ttsActive = false, ttsPlaying = false) }
+    }
+
+    /**
      * viewModelScope's Job is already cancelled by the time onCleared() runs — AndroidX closes
      * tagged Closeables (including the scope itself) BEFORE invoking onCleared(), not after.
      * A `viewModelScope.launch { ... }` here would create a coroutine under an already-cancelled
      * parent and never actually run its body, silently no-op'ing this cleanup. GlobalScope is a
      * deliberate, narrow exception here: there is no other live scope left to hang this
-     * best-effort resource release off of at teardown.
+     * best-effort resource release off of at teardown. TtsController.release() closes its
+     * navigator + cancels its own scope synchronously, so it doesn't need a coroutine at all.
      */
     @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
     override fun onCleared() {
         super.onCleared()
+        ttsController?.release()
+        ttsController = null
         kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { searchIterator?.close() }
         }

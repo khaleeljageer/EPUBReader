@@ -60,6 +60,7 @@ import com.jskaleel.reader.presentation.ui.ReaderBottomToolbar
 import com.jskaleel.reader.presentation.ui.ReaderTopBar
 import com.jskaleel.reader.presentation.ui.SearchSheet
 import com.jskaleel.reader.presentation.ui.TocSheet
+import com.jskaleel.reader.presentation.ui.TtsBar
 import com.jskaleel.reader.presentation.ui.rememberChromeColors
 import com.jskaleel.reader.presentation.ui.tapZones
 import dagger.hilt.android.AndroidEntryPoint
@@ -201,18 +202,31 @@ private fun ReaderScreen(
                     }
 
                     AnimatedVisibility(
-                        visible = state.chromeVisible,
+                        visible = state.chromeVisible || state.ttsActive,
                         enter = slideInVertically(initialOffsetY = { it }),
                         exit = slideOutVertically(targetOffsetY = { it }),
                         modifier = Modifier.align(Alignment.BottomCenter),
                     ) {
-                        ReaderBottomToolbar(
-                            colors = colors,
-                            onOpenToc = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.TOC)) },
-                            onOpenDisplay = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.DISPLAY)) },
-                            onOpenMarks = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.MARKS)) },
-                            modifier = Modifier.background(colors.background),
-                        )
+                        if (state.ttsActive) {
+                            TtsBar(
+                                isPlaying = state.ttsPlaying,
+                                rate = state.ttsRate,
+                                colors = colors,
+                                onTogglePlayback = { onIntent(ReaderIntent.ToggleTtsPlayback) },
+                                onRateChanged = { rate -> onIntent(ReaderIntent.SetTtsRate(rate)) },
+                                onStop = { onIntent(ReaderIntent.StopTts) },
+                                modifier = Modifier.background(colors.background),
+                            )
+                        } else {
+                            ReaderBottomToolbar(
+                                colors = colors,
+                                onOpenToc = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.TOC)) },
+                                onOpenDisplay = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.DISPLAY)) },
+                                onOpenTts = { onIntent(ReaderIntent.StartTts) },
+                                onOpenMarks = { onIntent(ReaderIntent.OpenSheet(ReaderSheet.MARKS)) },
+                                modifier = Modifier.background(colors.background),
+                            )
+                        }
                     }
                 }
             }

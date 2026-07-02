@@ -93,6 +93,20 @@ sealed interface ReaderIntent {
     /** Delete a bookmark from the Marks sheet. */
     data class OnDeleteBookmark(val bookmarkId: String) : ReaderIntent
 
+    // --- TTS / வாசி (Phase 7) ---
+
+    /** வாசி toolbar icon — begin (or reveal) read-aloud. */
+    data object StartTts : ReaderIntent
+
+    /** Play/pause toggle on the TTS bar. */
+    data object ToggleTtsPlayback : ReaderIntent
+
+    /** Speed control on the TTS bar. */
+    data class SetTtsRate(val rate: Float) : ReaderIntent
+
+    /** Close the TTS bar and stop reading. */
+    data object StopTts : ReaderIntent
+
     /** The brightness slider on the Display sheet. */
     data class OnBrightnessChanged(val value: Float) : ReaderIntent
 

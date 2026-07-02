@@ -117,7 +117,13 @@ lives in the library.
   Recolor-in-place uses a dedicated `RecolorHighlightUseCase`. The குறிப்புகள் toolbar icon and
   top-bar search icon are now both live; only வாசி (TTS) remains disabled. Copy routes through a
   `ReaderEffect.CopyToClipboard` handled by the Activity (which has `Context`).
-- **Phase 7 — TTS + Tamil typography:** `TtsController`, வாசி bar with speed + highlight
-  follow, bundled Tamil fonts via `addFontFamilyDeclaration`.
+- **Phase 7 — TTS + Tamil typography (delivered):** `TtsController` + `TtsControllerFactory`
+  domain interfaces, `AndroidTtsController`/`AndroidTtsControllerFactory` wrapping Readium's
+  TTS navigator (heavily caveated — least-verified file in the module), `TtsBar` (play/pause +
+  0.5–2.5× speed), page-follow (the spoken passage drives `NavigatorController.go`), and the
+  வாசி toolbar icon. Typography: `addBundledFontFamilies()` registers "Baloo Thambi 2" (Tamil)
+  and "OpenDyslexic" via `addFontFamilyDeclaration`, served through a `fonts/.*` glob;
+  `assets/fonts/README.md` documents the drop-in filenames + OFL licensing; the Display sheet's
+  Dyslexic font option (omitted in Phase 4) is now live. All four toolbar items are wired.
 - **Phase 8 — tests + sample + README:** unit tests (mapper, use cases, reducer, DAO),
   navigator smoke test, sample integration, final README.

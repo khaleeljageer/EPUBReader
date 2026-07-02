@@ -73,14 +73,18 @@ fun DisplaySheet(
 
             SectionLabel("எழுத்துரு", colors)
             SegmentedRow(
-                // DYSLEXIC intentionally omitted: its @font-face isn't bundled until Phase 7,
-                // so offering it now would silently do nothing visually.
-                options = listOf(ReaderFontFamily.ORIGINAL, ReaderFontFamily.SANS, ReaderFontFamily.SERIF),
+                options = listOf(
+                    ReaderFontFamily.ORIGINAL,
+                    ReaderFontFamily.SANS,
+                    ReaderFontFamily.SERIF,
+                    ReaderFontFamily.DYSLEXIC,
+                ),
                 selected = preferences.fontFamily,
                 labels = mapOf(
                     ReaderFontFamily.ORIGINAL to "மூலம்",
                     ReaderFontFamily.SANS to "Sans",
                     ReaderFontFamily.SERIF to "Serif",
+                    ReaderFontFamily.DYSLEXIC to "Dyslexic",
                 ),
                 colors = colors,
                 onSelect = { onPreferencesChanged(preferences.copy(fontFamily = it)) },

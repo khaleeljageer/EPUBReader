@@ -46,6 +46,11 @@ data class ReaderState(
     /** Non-null while the note editor is open, holding the highlight id being annotated. */
     val noteEditorHighlightId: String? = null,
     val marksTab: MarksTab = MarksTab.HIGHLIGHTS,
+    /** வாசி (read-aloud) bar visibility. */
+    val ttsActive: Boolean = false,
+    val ttsPlaying: Boolean = false,
+    /** Speech rate multiplier; 1.0 is normal. */
+    val ttsRate: Float = 1.0f,
     /**
      * Drives the immersive reading mode (top bar / bottom toolbar / system bars) Phase 4
      * renders. Center-tap toggles it; edge taps for page-turns never touch this flag.

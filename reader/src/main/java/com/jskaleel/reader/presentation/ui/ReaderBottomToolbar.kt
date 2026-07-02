@@ -24,14 +24,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Renders the full 4-item layout the mockup specifies. TOC, Display, and Marks are wired; TTS
- * lands in Phase 7, still shown disabled rather than absent so the toolbar never shifts.
+ * Renders the full 4-item layout the mockup specifies — உள்ளடக்கம் (TOC), காட்சி (Display),
+ * வாசி (TTS), and குறிப்புகள் (Marks) — all wired as of Phase 7.
  */
 @Composable
 fun ReaderBottomToolbar(
     colors: ChromeColors,
     onOpenToc: () -> Unit,
     onOpenDisplay: () -> Unit,
+    onOpenTts: () -> Unit,
     onOpenMarks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -59,9 +60,9 @@ fun ReaderBottomToolbar(
         ToolbarItem(
             icon = Icons.Filled.VolumeUp,
             label = "வாசி",
-            enabled = false, // Phase 7
+            enabled = true,
             colors = colors,
-            onClick = {},
+            onClick = onOpenTts,
         )
         ToolbarItem(
             icon = Icons.Filled.Bookmarks,
