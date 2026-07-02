@@ -64,6 +64,7 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.services.search.SearchIterator
 import org.readium.r2.shared.publication.services.search.search
+import org.readium.r2.shared.util.Url
 import javax.inject.Inject
 
 @OptIn(ExperimentalReadiumApi::class)
@@ -187,7 +188,7 @@ class ReaderViewModel @Inject constructor(
                             bookTitle = result.publication.metadata.title.orEmpty(),
                             initialLocator = initialLocator,
                             currentLocator = initialLocator,
-                            toc = result.publication.tableOfContents().toTocEntries(),
+                            toc = result.publication.tableOfContents.toTocEntries(),
                         )
                     }
                 }
@@ -352,10 +353,12 @@ class ReaderViewModel @Inject constructor(
 
     private fun onTocEntrySelected(href: String) {
         val publication = _state.value.publication ?: return
-        val link = publication.linkWithHref(href) ?: return
-        val locator = publication.locatorFromLink(link) ?: return
-        viewModelScope.launch { navigatorController?.go(locator) }
-        _state.update { it.copy(activeSheet = null) }
+        Url(href)?.let { ref ->
+            val link = publication.linkWithHref(ref) ?: return
+            val locator = publication.locatorFromLink(link) ?: return
+            viewModelScope.launch { navigatorController?.go(locator) }
+            _state.update { it.copy(activeSheet = null) }
+        }
     }
 
     private fun onSearchQueryChanged(query: String) {
@@ -382,7 +385,7 @@ class ReaderViewModel @Inject constructor(
             val publication = _state.value.publication ?: return@launch
             _state.update { it.copy(isSearching = true, searchResults = emptyList()) }
 
-            searchIterator = publication.search(query).getOrNull()
+            searchIterator = publication.search(query)
             if (searchIterator == null) {
                 _state.update { it.copy(isSearching = false) }
                 return@launch

@@ -92,7 +92,10 @@ class EpubReaderActivity : FragmentActivity() {
         setResult(
             RESULT_OK,
             Intent().apply {
-                putExtra(EpubReaderContract.EXTRA_BOOK_ID, intent.getStringExtra(EpubReaderContract.EXTRA_BOOK_ID))
+                putExtra(
+                    EpubReaderContract.EXTRA_BOOK_ID,
+                    intent.getStringExtra(EpubReaderContract.EXTRA_BOOK_ID)
+                )
                 putExtra(EpubReaderContract.EXTRA_RESULT_LOCATOR_JSON, lastLocatorJson)
             },
         )
@@ -123,7 +126,11 @@ private fun ReaderRoute(
         }
     }
 
-    ReaderScreen(state = state, onIntent = viewModel::onIntent, snackbarHostState = snackbarHostState)
+    ReaderScreen(
+        state = state,
+        onIntent = viewModel::onIntent,
+        snackbarHostState = snackbarHostState
+    )
 }
 
 @Composable
@@ -142,17 +149,22 @@ private fun ReaderScreen(
     Scaffold(
         containerColor = colors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) {
+    ) { innerPadding ->
         // Content is deliberately edge-to-edge; the chrome bars apply their own
         // statusBarsPadding()/navigationBarsPadding() instead of using Scaffold's inset.
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)) {
             val publication = state.publication
             when {
                 state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = colors.accent)
                 }
 
-                state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                state.error != null -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
                     ReaderErrorContent(
                         message = state.error,
                         colors = colors,
@@ -166,8 +178,20 @@ private fun ReaderScreen(
                         config = state.config,
                         initialLocator = state.initialLocator,
                         initialPreferences = state.display,
-                        onNavigatorReady = { controller -> onIntent(ReaderIntent.OnNavigatorReady(controller)) },
-                        onLocatorChanged = { locator -> onIntent(ReaderIntent.OnLocatorChanged(locator)) },
+                        onNavigatorReady = { controller ->
+                            onIntent(
+                                ReaderIntent.OnNavigatorReady(
+                                    controller
+                                )
+                            )
+                        },
+                        onLocatorChanged = { locator ->
+                            onIntent(
+                                ReaderIntent.OnLocatorChanged(
+                                    locator
+                                )
+                            )
+                        },
                         onSelectionActionInvoked = { onIntent(ReaderIntent.OnSelectionActionInvoked) },
                         onHighlightActivated = { id -> onIntent(ReaderIntent.OnHighlightActivated(id)) },
                         modifier = Modifier.fillMaxSize(),
@@ -266,9 +290,21 @@ private fun ReaderScreen(
             bookmarks = state.bookmarks,
             colors = colors,
             onTabChange = { tab -> onIntent(ReaderIntent.OnMarksTabChanged(tab)) },
-            onHighlightSelected = { locatorJson -> onIntent(ReaderIntent.OnSearchResultSelected(locatorJson)) },
+            onHighlightSelected = { locatorJson ->
+                onIntent(
+                    ReaderIntent.OnSearchResultSelected(
+                        locatorJson
+                    )
+                )
+            },
             onRemoveHighlight = { id -> onIntent(ReaderIntent.OnRemoveHighlight(id)) },
-            onBookmarkSelected = { locatorJson -> onIntent(ReaderIntent.OnBookmarkSelected(locatorJson)) },
+            onBookmarkSelected = { locatorJson ->
+                onIntent(
+                    ReaderIntent.OnBookmarkSelected(
+                        locatorJson
+                    )
+                )
+            },
             onDeleteBookmark = { id -> onIntent(ReaderIntent.OnDeleteBookmark(id)) },
             onDismiss = { onIntent(ReaderIntent.CloseSheet) },
         )
@@ -279,7 +315,7 @@ private fun ReaderScreen(
     // Selection / highlight-edit popover: shown when a fresh selection is pending OR an existing
     // highlight was tapped. Suppressed while the note editor is open (that's a fuller surface).
     val showPopover = (state.pendingSelection != null || state.activeHighlightId != null) &&
-        state.noteEditorHighlightId == null
+            state.noteEditorHighlightId == null
     if (showPopover) {
         HighlightPopover(
             colors = colors,
@@ -308,7 +344,11 @@ private fun ReaderScreen(
 private fun ReaderErrorContent(message: String, colors: ChromeColors, onRetry: () -> Unit) {
     Box(modifier = Modifier.padding(24.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = message, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onBackground
+            )
             Spacer(modifier = Modifier.padding(8.dp))
             TextButton(onClick = onRetry) {
                 Text("Retry", color = colors.accent)

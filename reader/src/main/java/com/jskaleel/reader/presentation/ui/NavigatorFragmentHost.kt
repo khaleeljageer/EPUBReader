@@ -37,6 +37,7 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -132,7 +133,8 @@ fun NavigatorFragmentHost(
     // locator stream. Keyed on `factory` so a new publication rebuilds the bridge too.
     LaunchedEffect(factory) {
         val fm = activity.supportFragmentManager
-        val frag = fm.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment ?: return@LaunchedEffect
+        val frag =
+            fm.findFragmentByTag(NAVIGATOR_TAG) as? EpubNavigatorFragment ?: return@LaunchedEffect
         val controller = EpubNavigatorControllerImpl(frag)
         onNavigatorReady(controller)
 

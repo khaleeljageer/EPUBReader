@@ -28,7 +28,6 @@ import com.jskaleel.reader.domain.model.ReaderPreferences
 import com.jskaleel.reader.domain.model.ReaderSelection
 import com.jskaleel.reader.domain.navigator.NavigatorController
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.epub.EpubNavigatorFragment

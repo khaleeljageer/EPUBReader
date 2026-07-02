@@ -16,6 +16,7 @@ import com.jskaleel.reader.domain.model.OpenPublicationResult
 import com.jskaleel.reader.domain.repository.PublicationRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import org.readium.r2.shared.util.getOrElse
 import org.readium.r2.shared.util.toUrl
 import javax.inject.Inject
 

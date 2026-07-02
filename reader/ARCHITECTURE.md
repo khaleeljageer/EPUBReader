@@ -125,5 +125,15 @@ lives in the library.
   and "OpenDyslexic" via `addFontFamilyDeclaration`, served through a `fonts/.*` glob;
   `assets/fonts/README.md` documents the drop-in filenames + OFL licensing; the Display sheet's
   Dyslexic font option (omitted in Phase 4) is now live. All four toolbar items are wired.
-- **Phase 8 — tests + sample + README:** unit tests (mapper, use cases, reducer, DAO),
-  navigator smoke test, sample integration, final README.
+- **Phase 8 — tests + README (delivered):** unit tests for `ReaderPreferenceMapper` (both
+  directions incl. BLACK→DARK+bg and font-size clamping), the bookmark/highlight/preferences
+  use cases (against the in-memory repositories as fakes), the atomic bookmark-toggle DAO
+  (Robolectric + real in-memory SQLite), and the MVI reducer (`ReaderViewModelTest`, Robolectric,
+  exercising the failure-open path + chrome/sheet/brightness/marks/display/retry intents via
+  hand-written fakes for the publication repo, navigator, and TTS factory). Top-level `README.md`
+  with one-call integration, the asset-copy path, config reference, and an on-device
+  verification checklist ranking the unverified Readium integration points by risk.
+
+The module is feature-complete against the mockup. Remaining work is on-device verification of
+the flagged Readium integration points (README §"On-device verification checklist") and dropping
+in the bundled Tamil/dyslexic font files.

@@ -73,7 +73,6 @@ android {
 configurations.all {
     resolutionStrategy {
         force(
-            "androidx.core:core-ktx:1.17.0",
             "androidx.lifecycle:lifecycle-runtime-ktx:2.9.4",
             "androidx.lifecycle:lifecycle-runtime-compose:2.9.4",
         )

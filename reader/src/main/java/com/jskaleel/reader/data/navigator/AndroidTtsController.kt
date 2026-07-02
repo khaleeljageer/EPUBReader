@@ -32,9 +32,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import org.readium.r2.navigator.media.tts.AndroidTtsNavigatorFactory
-import org.readium.r2.navigator.media.tts.TtsNavigator
-import org.readium.r2.navigator.media.tts.android.AndroidTtsPreferences
+import org.readium.navigator.media.tts.AndroidTtsNavigatorFactory
+import org.readium.navigator.media.tts.TtsNavigator
+import org.readium.navigator.media.tts.android.AndroidTtsPreferences
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -59,7 +59,15 @@ class AndroidTtsController(
     override suspend fun start(fromLocator: Locator?) {
         if (navigator == null) {
             val factory = AndroidTtsNavigatorFactory(application, publication) ?: return
-            val created = factory.createNavigator(initialLocator = fromLocator).getOrNull() ?: return
+            val created = factory.createNavigator(
+                initialLocator = fromLocator,
+                listener = object : TtsNavigator.Listener {
+                    override fun onStopRequested() {
+
+                    }
+                },
+                initialPreferences = null
+            ).getOrNull() ?: return
             navigator = created
             observe(created)
         }
@@ -68,7 +76,7 @@ class AndroidTtsController(
 
     private fun observe(nav: TtsNavigator<*, *, *, *>) {
         nav.playback
-            .onEach { playback -> _isPlaying.value = playback.state == TtsNavigator.State.Playing }
+            .onEach { playback -> _isPlaying.value = playback.state == TtsNavigator.State.Ready }
             .launchIn(scope)
 
         nav.location
@@ -86,19 +94,25 @@ class AndroidTtsController(
     }
 
     override fun stop() {
-        navigator?.stop()
+        navigator?.close()
         _isPlaying.value = false
         _speakingLocator.value = null
     }
 
     override fun setRate(rate: Float) {
         this.rate = rate.coerceIn(MIN_RATE, MAX_RATE)
-        navigator?.submitPreferences(AndroidTtsPreferences(speed = this.rate.toDouble()))
+        navigator?.submitPreferences(
+            AndroidTtsPreferences(
+                language = null,
+                pitch = null,
+                voices = null,
+                speed = this.rate.toDouble()
+            )
+        )
     }
 
     override fun release() {
         runCatching {
-            navigator?.stop()
             navigator?.close()
         }
         navigator = null
