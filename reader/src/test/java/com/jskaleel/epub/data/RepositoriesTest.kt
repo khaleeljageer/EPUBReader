@@ -33,7 +33,7 @@ class RepositoriesTest {
     fun setUp() {
         db = inMemoryDatabase()
         library = DefaultLibraryRepository(db, clock)
-        bookmarks = DefaultBookmarkRepository(db.bookmarkDao())
+        bookmarks = DefaultBookmarkRepository(db.bookmarkDao(), clock)
         highlights = DefaultHighlightRepository(db.highlightDao(), clock)
         recent = DefaultRecentSearchRepository(db, clock)
     }

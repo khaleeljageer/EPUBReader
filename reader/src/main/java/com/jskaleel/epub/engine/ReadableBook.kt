@@ -1,0 +1,23 @@
+package com.jskaleel.epub.engine
+
+import com.jskaleel.epub.model.Book
+import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.TocEntry
+
+/** What screens need from an open book. Implemented by [OpenedBook]; faked in tests. */
+internal interface ReadableBook {
+    val book: Book
+    val tableOfContents: List<TocEntry>
+
+    /** Right-to-left books mirror the tap zones. */
+    val isRightToLeft: Boolean
+
+    /** Index in [tableOfContents] of the chapter containing [location], or null before the first chapter. */
+    fun chapterIndexAt(location: BookLocation): Int?
+
+    /** Total Readium positions in the book (the "page" count of the position slider). */
+    suspend fun positionCount(): Int
+
+    /** The location at [progression] (0–1) through the book, for the position slider. */
+    suspend fun locationAt(progression: Double): BookLocation?
+}

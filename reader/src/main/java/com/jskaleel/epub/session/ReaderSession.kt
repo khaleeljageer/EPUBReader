@@ -1,0 +1,84 @@
+package com.jskaleel.epub.session
+
+import com.jskaleel.epub.EpubReaderConfig
+import com.jskaleel.epub.engine.BookOpener
+import com.jskaleel.epub.engine.OpenBookError
+import com.jskaleel.epub.engine.OpenBookResult
+import com.jskaleel.epub.engine.ReadableBook
+import com.jskaleel.epub.model.BookLocation
+import dagger.hilt.android.ActivityRetainedLifecycle
+import dagger.hilt.android.scopes.ActivityRetainedScoped
+import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+
+internal sealed interface OpenState {
+    data object Loading : OpenState
+
+    data class Failed(val error: OpenBookError) : OpenState
+
+    data class Ready(val book: ReadableBook) : OpenState
+}
+
+/**
+ * The book open in one reader activity, shared by every screen inside it (Reader, Contents, Search, Listen).
+ * Survives configuration changes and closes the book when the activity finishes for good.
+ */
+@ActivityRetainedScoped
+internal class ReaderSession @Inject constructor(
+    private val bookOpener: BookOpener,
+    lifecycle: ActivityRetainedLifecycle,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private val _openState = MutableStateFlow<OpenState>(OpenState.Loading)
+    val openState: StateFlow<OpenState> = _openState.asStateFlow()
+
+    private val _currentLocation = MutableStateFlow<BookLocation?>(null)
+
+    /** Where the reader is now; other screens use it to mark the current chapter or scope a search. */
+    val currentLocation: StateFlow<BookLocation?> = _currentLocation.asStateFlow()
+
+    private val navigationRequests = Channel<BookLocation>(Channel.CONFLATED)
+
+    /** Locations other screens asked the reader to go to (a TOC entry, a search result…). */
+    val requestedLocations: Flow<BookLocation> = navigationRequests.receiveAsFlow()
+
+    private var started = false
+
+    init {
+        lifecycle.addOnClearedListener {
+            scope.cancel()
+            (openState.value as? OpenState.Ready)?.book?.let { (it as? AutoCloseable)?.close() }
+        }
+    }
+
+    /** Opens the book once; later calls (e.g. after rotation) are ignored. */
+    fun open(config: EpubReaderConfig) {
+        if (started) return
+        started = true
+        scope.launch {
+            _openState.value = when (val result = bookOpener.open(config)) {
+                is OpenBookResult.Success -> OpenState.Ready(result.book)
+                is OpenBookResult.Failure -> OpenState.Failed(result.error)
+            }
+        }
+    }
+
+    fun onLocationChanged(location: BookLocation) {
+        _currentLocation.value = location
+    }
+
+    fun requestLocation(location: BookLocation) {
+        navigationRequests.trySend(location)
+    }
+}

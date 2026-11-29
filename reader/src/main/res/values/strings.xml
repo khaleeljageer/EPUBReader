@@ -2,6 +2,21 @@
     <string name="epub_opening_book">Opening book…</string>
     <string name="epub_close">Close</string>
 
+    <!-- Reader -->
+    <string name="epub_cd_back_to_library">Back to library</string>
+    <string name="epub_cd_table_of_contents">Table of contents</string>
+    <string name="epub_cd_search_in_book">Search in book</string>
+    <string name="epub_cd_bookmark_page">Bookmark this page</string>
+    <string name="epub_cd_remove_bookmark">Remove bookmark</string>
+    <string name="epub_cd_appearance">Appearance settings</string>
+    <string name="epub_cd_bookmarked_page">Bookmarked page</string>
+    <string name="epub_appearance_button" translatable="false">Aa</string>
+    <string name="epub_listen">Listen</string>
+    <string name="epub_go_to_page">Go to page</string>
+    <string name="epub_chapter_page">Chapter %1$d · Page %2$d of %3$d</string>
+    <string name="epub_page_of">Page %1$d of %2$d</string>
+    <string name="epub_page_counter">%1$d of %2$d</string>
+
     <!-- Errors when opening a book -->
     <string name="epub_error_title">Can’t open this book</string>
     <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>

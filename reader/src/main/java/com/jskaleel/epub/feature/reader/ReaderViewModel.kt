@@ -1,64 +1,213 @@
 package com.jskaleel.epub.feature.reader
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jskaleel.epub.EpubReaderConfig
+import com.jskaleel.epub.data.repository.BookmarkRepository
+import com.jskaleel.epub.data.repository.LibraryRepository
 import com.jskaleel.epub.data.settings.ReaderSettingsRepository
-import com.jskaleel.epub.engine.BookOpener
-import com.jskaleel.epub.engine.OpenBookError
-import com.jskaleel.epub.engine.OpenBookResult
-import com.jskaleel.epub.engine.OpenedBook
+import com.jskaleel.epub.engine.LocationInfo
+import com.jskaleel.epub.engine.PageMatcher
+import com.jskaleel.epub.engine.ReadableBook
+import com.jskaleel.epub.engine.info
+import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.Bookmark
 import com.jskaleel.epub.model.ReaderSettings
-import com.jskaleel.epub.ui.EpubReaderActivity
+import com.jskaleel.epub.session.OpenState
+import com.jskaleel.epub.session.ReaderSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlin.math.roundToInt
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-internal sealed interface OpenState {
-    data object Loading : OpenState
+internal data class ReaderUiState(
+    val title: String = "",
+    val author: String? = null,
+    val barsVisible: Boolean = true,
+    /** Page inside the current chapter file (1-based), for the page counter. */
+    val pageInChapter: Int? = null,
+    val pagesInChapter: Int? = null,
+    /** Page through the whole book (Readium position, 1-based), for the bottom bar and slider. */
+    val page: Int? = null,
+    val pageCount: Int? = null,
+    val chapterNumber: Int? = null,
+    val progression: Double = 0.0,
+    val isBookmarked: Boolean = false,
+)
 
-    data class Failed(val error: OpenBookError) : OpenState
+/** One-off navigation the screen performs on the navigator. */
+internal sealed interface ReaderCommand {
+    data object Next : ReaderCommand
 
-    data class Ready(val book: OpenedBook) : OpenState
+    data object Previous : ReaderCommand
+
+    data class GoTo(val location: BookLocation) : ReaderCommand
 }
 
+private data class ReadingPosition(
+    val location: BookLocation?,
+    val info: LocationInfo?,
+    val progression: Double,
+    val pageInResource: Int?,
+    val pagesInResource: Int?,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 internal class ReaderViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
-    private val bookOpener: BookOpener,
+    private val session: ReaderSession,
     settingsRepository: ReaderSettingsRepository,
+    private val bookmarks: BookmarkRepository,
+    private val library: LibraryRepository,
 ) : ViewModel() {
-    private val config: EpubReaderConfig? = savedStateHandle[EpubReaderActivity.EXTRA_CONFIG]
+    val openState: StateFlow<OpenState> = session.openState
 
-    private val _openState = MutableStateFlow<OpenState>(OpenState.Loading)
-    val openState: StateFlow<OpenState> = _openState.asStateFlow()
+    /** Null until the stored settings are read, so the first page is laid out once with the right style. */
+    val settings: StateFlow<ReaderSettings?> =
+        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val settings: StateFlow<ReaderSettings> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderSettings.DEFAULT)
+    private val position = MutableStateFlow(ReadingPosition(null, null, 0.0, null, null))
+    private val barsVisible = MutableStateFlow(true)
+    private val commandChannel = Channel<ReaderCommand>(Channel.BUFFERED)
+    val commands: Flow<ReaderCommand> = commandChannel.receiveAsFlow()
+
+    private val readyBook: Flow<ReadableBook> =
+        openState.mapNotNull { (it as? OpenState.Ready)?.book }.distinctUntilChanged()
+
+    private val pageCount: StateFlow<Int?> =
+        readyBook.map<ReadableBook, Int?> { it.positionCount() }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val bookBookmarks: StateFlow<List<Bookmark>> = readyBook
+        .flatMapLatest { bookmarks.observe(it.book.id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val uiState: StateFlow<ReaderUiState> = combine(
+        readyBook,
+        position,
+        barsVisible,
+        pageCount,
+        bookBookmarks,
+    ) { book, pos, bars, count, marks ->
+        val chapterIndex = pos.location?.let(book::chapterIndexAt)
+        ReaderUiState(
+            title = book.book.title,
+            author = book.book.author,
+            barsVisible = bars,
+            pageInChapter = pos.pageInResource,
+            pagesInChapter = pos.pagesInResource,
+            page = pos.info?.position ?: count?.let { (pos.progression * it).roundToInt().coerceIn(1, it) },
+            pageCount = count,
+            chapterNumber = chapterIndex?.plus(1),
+            progression = pos.progression,
+            isBookmarked = pos.info != null && marks.any { it.isOn(pos) },
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, ReaderUiState())
 
     init {
         viewModelScope.launch {
-            val config = config ?: run {
-                _openState.value = OpenState.Failed(OpenBookError.NotFound)
-                return@launch
-            }
-            // Wait for the stored settings so the first page is laid out once, with the right font and size.
-            settingsRepository.settings.first()
-            _openState.value = when (val result = bookOpener.open(config)) {
-                is OpenBookResult.Success -> OpenState.Ready(result.book)
-                is OpenBookResult.Failure -> OpenState.Failed(result.error)
-            }
+            position.mapNotNull { it.location }.distinctUntilChanged().debounce(POSITION_SAVE_DEBOUNCE_MILLIS)
+                .collect { savePosition() }
+        }
+        viewModelScope.launch {
+            session.requestedLocations.collect { commandChannel.send(ReaderCommand.GoTo(it)) }
         }
     }
 
-    override fun onCleared() {
-        (openState.value as? OpenState.Ready)?.book?.close()
+    /** Where to open: the saved position on first open. */
+    fun initialLocation(book: ReadableBook): BookLocation? = position.value.location ?: book.book.lastLocation
+
+    fun onLocationChanged(location: BookLocation, progression: Double) {
+        position.update { it.copy(location = location, info = location.info(), progression = progression) }
+        session.onLocationChanged(location)
+    }
+
+    fun onPageChanged(pageIndex: Int, pageCount: Int) {
+        position.update { it.copy(pageInResource = pageIndex + 1, pagesInResource = pageCount) }
+    }
+
+    fun onTap(x: Float, width: Float) {
+        val book = (openState.value as? OpenState.Ready)?.book ?: return
+        when (TapZones.zoneAt(x, width, book.isRightToLeft)) {
+            TapZone.PREVIOUS -> commandChannel.trySend(ReaderCommand.Previous)
+            TapZone.NEXT -> commandChannel.trySend(ReaderCommand.Next)
+            TapZone.CENTER -> barsVisible.update { !it }
+        }
+    }
+
+    /** Adds a bookmark on the current page, or removes the ones already on it. */
+    fun toggleBookmark(visibleText: String?) {
+        val book = (openState.value as? OpenState.Ready)?.book ?: return
+        val pos = position.value
+        val location = pos.location ?: return
+        viewModelScope.launch {
+            val onPage = bookBookmarks.value.filter { it.isOn(pos) }
+            if (onPage.isNotEmpty()) {
+                onPage.forEach { bookmarks.delete(it.id) }
+                return@launch
+            }
+            val chapterTitle = book.chapterIndexAt(location)?.let { book.tableOfContents[it].title }
+            bookmarks.add(
+                Bookmark(
+                    bookId = book.book.id,
+                    location = location,
+                    chapterTitle = chapterTitle,
+                    excerpt = visibleText ?: chapterTitle.orEmpty(),
+                    progression = pos.progression,
+                    createdAt = 0,
+                ),
+            )
+        }
+    }
+
+    /** The position slider was released at [progression] (0–1). */
+    fun scrubTo(progression: Float) {
+        val book = (openState.value as? OpenState.Ready)?.book ?: return
+        viewModelScope.launch {
+            book.locationAt(progression.toDouble())?.let { commandChannel.send(ReaderCommand.GoTo(it)) }
+        }
+    }
+
+    /** A volume key was pressed while volume-key paging is on. */
+    fun onPageKey(forward: Boolean) {
+        commandChannel.trySend(if (forward) ReaderCommand.Next else ReaderCommand.Previous)
+    }
+
+    /** Saves the position right away (the activity is going to the background). */
+    fun onStop() {
+        viewModelScope.launch { savePosition() }
+    }
+
+    private suspend fun savePosition() {
+        val book = readyBook.first()
+        val pos = position.value
+        val location = pos.location ?: return
+        library.savePosition(book.book.id, location, pos.progression)
+    }
+
+    private fun Bookmark.isOn(pos: ReadingPosition): Boolean {
+        val current = pos.info ?: return false
+        val saved = location.info() ?: return false
+        return PageMatcher.isOnPage(saved, current, pos.pagesInResource)
+    }
+
+    private companion object {
+        const val POSITION_SAVE_DEBOUNCE_MILLIS = 500L
     }
 }

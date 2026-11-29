@@ -14,6 +14,8 @@ private const val SERVED_FONTS = "epub_reader/fonts/.*"
 
 internal fun navigatorConfiguration(): EpubNavigatorFragment.Configuration = EpubNavigatorFragment.Configuration {
     servedAssets = listOf(SERVED_FONTS)
+    // The reader screen pads the page for the status bar, top bar and bottom bar itself.
+    shouldApplyInsetsPadding = false
     // Fixed gutter so page margins in dp map exactly (see ReaderSettingsMapper).
     readiumCssRsProperties = RsProperties(pageGutter = Length.Px(ReaderSettingsMapper.PAGE_GUTTER_PX))
     BookFont.entries.forEach { font ->

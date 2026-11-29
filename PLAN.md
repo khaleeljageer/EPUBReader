@@ -250,6 +250,22 @@ Robolectric or instrumented test.
   truncated files.
   Open notes: justified Tamil without hyphenation leaves wide gaps on some lines (per spec; revisit with real
   books); ReadiumCSS keeps publisher heading colours (check contrast in dark themes in Phase 11).
+- **Phase 4: done.** Reader screen (`feature.reader`): top bar (back, title/author, contents, search, bookmark
+  toggle, "Aa"), bottom bar (position slider over Readium positions, "Chapter N · Page x of y", Listen pill), page
+  counter (pages in the current chapter, from Readium's pagination listener), bookmark ribbon. Tap zones 28/44/28 %
+  (mirrored for RTL), swipe paging from Readium, centre tap hides the bars and goes immersive, bars stay visible
+  with TalkBack, volume-key paging when the setting is on, keep-screen-on for N minutes after the last interaction,
+  system-bar icon contrast from the reading theme, page insets that don't change when bars hide (no re-pagination).
+  Position saved 500 ms after each page change and again in `onStop`; restored on open (verified after a
+  force-stop). `ReaderSession` (activity-retained) owns the open book and is shared by every screen in the reader
+  activity; other screens can ask the Reader to jump via `requestLocation`.
+  Bookmark matching uses the page's progression span inside the chapter (`PageMatcher`), so a bookmark still shows
+  on the right page after the text reflows.
+  Not yet wired (buttons present, no destination): Contents (Phase 7), Search (Phase 8), Aa (Phase 5), Listen
+  (Phase 9). The volume-key setting has no UI toggle in the design; it is stored in `ReaderSettings` for a later
+  settings entry point.
+  Tests: tap zones (LTR/RTL/edge cases), page matching. A ReaderViewModel test with fakes is still to do: it needs
+  `ReaderSession` behind an interface.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

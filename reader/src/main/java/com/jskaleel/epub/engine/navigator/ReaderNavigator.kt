@@ -4,13 +4,16 @@ import com.jskaleel.epub.engine.toLocator
 import com.jskaleel.epub.model.BookLocation
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 
-/** What feature code may do with the visible book, without touching Readium types. */
+/** What screens may do with the visible book, without touching Readium types. */
 internal interface ReaderNavigator {
     fun goForward(animated: Boolean): Boolean
 
     fun goBackward(animated: Boolean): Boolean
 
     fun go(location: BookLocation, animated: Boolean): Boolean
+
+    /** Start of the text visible on the current page, for bookmark excerpts. */
+    suspend fun visibleText(): String?
 }
 
 internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) : ReaderNavigator {
@@ -21,5 +24,20 @@ internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) 
     override fun go(location: BookLocation, animated: Boolean): Boolean {
         val locator = location.toLocator() ?: return false
         return fragment.go(locator, animated)
+    }
+
+    override suspend fun visibleText(): String? {
+        val text = fragment.firstVisibleElementLocator()?.text ?: return null
+        return listOfNotNull(text.highlight, text.after)
+            .joinToString(" ")
+            .replace(WHITESPACE, " ")
+            .trim()
+            .take(EXCERPT_LENGTH)
+            .takeIf { it.isNotEmpty() }
+    }
+
+    private companion object {
+        const val EXCERPT_LENGTH = 220
+        val WHITESPACE = Regex("\\s+")
     }
 }

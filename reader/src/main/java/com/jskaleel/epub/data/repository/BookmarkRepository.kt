@@ -1,5 +1,6 @@
 package com.jskaleel.epub.data.repository
 
+import com.jskaleel.epub.data.Clock
 import com.jskaleel.epub.data.db.BookmarkDao
 import com.jskaleel.epub.data.db.toEntity
 import com.jskaleel.epub.data.db.toModel
@@ -12,7 +13,7 @@ internal interface BookmarkRepository {
     /** Bookmarks of a book in reading order. */
     fun observe(bookId: String): Flow<List<Bookmark>>
 
-    /** Saves [bookmark] and returns its id. */
+    /** Saves [bookmark] (stamped with the current time) and returns its id. */
     suspend fun add(bookmark: Bookmark): Long
 
     /** Deletes a bookmark and returns it, so the caller can offer Undo through [restore]. */
@@ -22,12 +23,14 @@ internal interface BookmarkRepository {
     suspend fun restore(bookmark: Bookmark)
 }
 
-internal class DefaultBookmarkRepository @Inject constructor(private val dao: BookmarkDao) : BookmarkRepository {
+internal class DefaultBookmarkRepository @Inject constructor(private val dao: BookmarkDao, private val clock: Clock) :
+    BookmarkRepository {
     override fun observe(bookId: String): Flow<List<Bookmark>> = dao.observe(bookId).map { list ->
         list.map { it.toModel() }
     }
 
-    override suspend fun add(bookmark: Bookmark): Long = dao.insert(bookmark.copy(id = 0).toEntity())
+    override suspend fun add(bookmark: Bookmark): Long =
+        dao.insert(bookmark.copy(id = 0, createdAt = clock.now()).toEntity())
 
     override suspend fun delete(id: Long): Bookmark? {
         val existing = dao.get(id) ?: return null

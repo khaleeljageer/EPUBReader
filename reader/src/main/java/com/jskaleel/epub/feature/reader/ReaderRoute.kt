@@ -1,80 +1,135 @@
 package com.jskaleel.epub.feature.reader
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jskaleel.epub.R
 import com.jskaleel.epub.designsystem.theme.EpubTheme
+import com.jskaleel.epub.designsystem.theme.Motion
 import com.jskaleel.epub.designsystem.theme.ReaderTheme
-import com.jskaleel.epub.designsystem.theme.Spacing
-import com.jskaleel.epub.engine.OpenBookError
 import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
+import com.jskaleel.epub.engine.navigator.ReaderNavigator
+import com.jskaleel.epub.model.ReadingTheme
+import com.jskaleel.epub.session.OpenState
+import kotlinx.coroutines.launch
 
-/** Phase 3: opens the book and shows the paginated navigator. Phase 4 adds the bars, gestures and bookmarks. */
+/** Connects the Reader screen to its ViewModel and Readium's navigator. */
 @Composable
-internal fun ReaderRoute(onClose: () -> Unit, viewModel: ReaderViewModel = hiltViewModel()) {
+internal fun ReaderRoute(
+    onClose: () -> Unit,
+    onOpenContents: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenAppearance: () -> Unit,
+    onListen: () -> Unit,
+    viewModel: ReaderViewModel = hiltViewModel(),
+) {
     val openState by viewModel.openState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val touchExploration = rememberTouchExplorationEnabled()
+    val barsVisible = state.barsVisible || touchExploration
+    val readingTheme = settings?.theme ?: ReadingTheme.PAPER
 
-    EpubTheme(settings.theme) {
-        Box(Modifier.fillMaxSize().background(ReaderTheme.colors.page)) {
-            when (val state = openState) {
-                OpenState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
 
-                is OpenState.Failed -> OpenErrorContent(state.error, onClose)
+    EpubTheme(readingTheme) {
+        ReaderSystemEffects(
+            isDarkTheme = readingTheme.isDark,
+            barsVisible = barsVisible,
+            keepScreenOnMinutes = settings?.keepScreenOnMinutes ?: 0,
+            interactionKey = state.page to barsVisible,
+        )
+        val ready = openState as? OpenState.Ready
+        val currentSettings = settings
+        when {
+            openState is OpenState.Failed -> Box(Modifier.fillMaxSize().background(ReaderTheme.colors.page)) {
+                OpenErrorContent((openState as OpenState.Failed).error, onClose)
+            }
 
-                is OpenState.Ready -> EpubNavigatorHost(
-                    book = state.book,
-                    initialLocation = state.book.book.lastLocation,
-                    settings = settings,
-                    onNavigatorReady = {},
-                    onLocationChanged = { _, _ -> },
-                    modifier = Modifier.fillMaxSize().safeDrawingPadding(),
-                )
+            ready == null || currentSettings == null -> Box(
+                Modifier.fillMaxSize().background(ReaderTheme.colors.page),
+                contentAlignment = Alignment.Center,
+            ) { CircularProgressIndicator() }
+
+            else -> {
+                var navigator by remember { mutableStateOf<ReaderNavigator?>(null) }
+                val scope = rememberCoroutineScope()
+                val context = LocalContext.current
+                val animated = remember(context) { Motion.animationsEnabled(context) }
+                val initialLocation = remember(ready.book) { viewModel.initialLocation(ready.book) }
+
+                LaunchedEffect(navigator) {
+                    val nav = navigator ?: return@LaunchedEffect
+                    viewModel.commands.collect { command ->
+                        when (command) {
+                            ReaderCommand.Next -> nav.goForward(animated)
+                            ReaderCommand.Previous -> nav.goBackward(animated)
+                            is ReaderCommand.GoTo -> nav.go(command.location, animated = false)
+                        }
+                    }
+                }
+                PageKeys(enabled = currentSettings.volumeKeysTurnPages, onPageKey = viewModel::onPageKey)
+
+                ReaderScreen(
+                    state = state,
+                    barsVisible = barsVisible,
+                    actions = ReaderActions(
+                        onBack = onClose,
+                        onOpenContents = onOpenContents,
+                        onOpenSearch = onOpenSearch,
+                        onToggleBookmark = {
+                            scope.launch { viewModel.toggleBookmark(navigator?.visibleText()) }
+                        },
+                        onOpenAppearance = onOpenAppearance,
+                        onListen = onListen,
+                        onScrub = viewModel::scrubTo,
+                    ),
+                ) { modifier ->
+                    EpubNavigatorHost(
+                        book = ready.book,
+                        initialLocation = initialLocation,
+                        settings = currentSettings,
+                        onNavigatorReady = { navigator = it },
+                        onLocationChanged = viewModel::onLocationChanged,
+                        onPageChanged = viewModel::onPageChanged,
+                        onTap = viewModel::onTap,
+                        modifier = modifier,
+                    )
+                }
             }
         }
     }
 }
 
+/** Routes the volume keys to page turns while the setting is on. */
 @Composable
-private fun OpenErrorContent(error: OpenBookError, onClose: () -> Unit) {
-    val message = when (error) {
-        OpenBookError.NotFound -> R.string.epub_error_not_found
-        OpenBookError.AccessDenied -> R.string.epub_error_access_denied
-        OpenBookError.UnsupportedFormat -> R.string.epub_error_unsupported
-        is OpenBookError.Corrupted -> R.string.epub_error_corrupted
-    }
-    Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(Spacing.screenHorizontal),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s16, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(R.string.epub_error_title),
-            style = ReaderTheme.typography.titleMedium,
-            color = ReaderTheme.colors.text,
-        )
-        Text(
-            text = stringResource(message),
-            style = ReaderTheme.typography.body,
-            color = ReaderTheme.colors.muted,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onClose) { Text(stringResource(R.string.epub_close)) }
+private fun PageKeys(enabled: Boolean, onPageKey: (Boolean) -> Unit) {
+    val host = LocalActivity.current as? PageKeyHost ?: return
+    DisposableEffect(host, enabled) {
+        host.pageKeyHandler = if (enabled) {
+            { forward ->
+                onPageKey(forward)
+                true
+            }
+        } else {
+            null
+        }
+        onDispose { host.pageKeyHandler = null }
     }
 }
