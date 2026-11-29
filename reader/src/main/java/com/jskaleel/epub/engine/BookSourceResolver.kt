@@ -23,9 +23,16 @@ internal class BookSourceResolver @Inject constructor(@ApplicationContext privat
 
     /** Stable text form of a source, stored with the book and used to derive its id. */
     fun describe(source: EpubSource): String = when (source) {
-        is EpubSource.FromAsset -> "asset:${source.assetPath}"
-        is EpubSource.FromFile -> "file:${source.path}"
+        is EpubSource.FromAsset -> ASSET_PREFIX + source.assetPath
+        is EpubSource.FromFile -> FILE_PREFIX + source.path
         is EpubSource.FromUri -> source.uri.toString()
+    }
+
+    /** The inverse of [describe]. */
+    fun parse(text: String): EpubSource = when {
+        text.startsWith(ASSET_PREFIX) -> EpubSource.FromAsset(text.removePrefix(ASSET_PREFIX))
+        text.startsWith(FILE_PREFIX) -> EpubSource.FromFile(text.removePrefix(FILE_PREFIX))
+        else -> EpubSource.FromUri(Uri.parse(text))
     }
 
     /**
@@ -49,6 +56,11 @@ internal class BookSourceResolver @Inject constructor(@ApplicationContext privat
     private fun existingFile(file: File): File {
         if (!file.isFile) throw FileNotFoundException(file.path)
         return file
+    }
+
+    private companion object {
+        const val ASSET_PREFIX = "asset:"
+        const val FILE_PREFIX = "file:"
     }
 
     private fun copyAsset(assetPath: String): File {

@@ -349,6 +349,18 @@ Robolectric or instrumented test.
   visible area (polish in Phase 11).
   Tests: ListenViewModel (voice order/numbering/offline, start settings, voice switch restarts + saves, clamping
   and reset, sentence matching, missing voice), speed formatting.
+- **Phase 10: done.** Library and import, split between the library and the host app:
+  - Public API (`com.jskaleel.epub`): `EpubLibrary` (Hilt-injectable, or `EpubReader.library(context)`) with
+    `books` (most recently opened first, title/author/cover/language/progress), `import(uri)` (keeps persistable
+    read access when offered, reads metadata and cover, the same book imported twice stays one entry) and
+    `delete(bookId)`; `EpubBook.toConfig()` reopens a book where the reader left off; `EpubImportResult`/
+    `EpubImportError` instead of exceptions.
+  - Sample app: library list (cover, title, author, progress bar), sample books (including the
+    `november_2026.epub` you added), Import via the document picker (`application/epub+zip`), long-press to remove,
+    and EPUBs opened from file managers (VIEW) or shared (SEND) are imported and opened.
+  Verified on device: library list, picker import → opens in the reader, no duplicate for the same book, a damaged
+  file and an unreadable `file://` VIEW both show a message instead of crashing.
+  Tests: DefaultEpubLibrary (import + metadata, duplicate import, failures, source round-trip, delete).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
