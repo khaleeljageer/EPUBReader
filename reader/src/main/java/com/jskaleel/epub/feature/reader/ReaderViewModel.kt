@@ -1,5 +1,6 @@
 package com.jskaleel.epub.feature.reader
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jskaleel.epub.data.repository.BookmarkRepository
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 internal data class ReaderUiState(
     val title: String = "",
@@ -144,6 +146,10 @@ internal class ReaderViewModel @Inject constructor(
     /** The search hit to mark on the page (cleared once the reader leaves its page). */
     val searchHit: StateFlow<BookLocation?> = session.searchHit
 
+    /** For the cold-open budget (CLAUDE.md §12: first page < 1.5 s). */
+    private val createdAt = SystemClock.elapsedRealtime()
+    private var firstPageAt: Long? = null
+
     /** Set once the reader has shown the page of the current search hit. */
     private var searchHitVisited = false
 
@@ -157,6 +163,10 @@ internal class ReaderViewModel @Inject constructor(
     }
 
     fun onPageChanged(pageIndex: Int, pageCount: Int) {
+        if (firstPageAt == null) {
+            firstPageAt = SystemClock.elapsedRealtime()
+            Timber.i("First page shown %d ms after the reader started", firstPageAt!! - createdAt)
+        }
         position.update { it.copy(pageInResource = pageIndex + 1, pagesInResource = pageCount) }
         updateSearchHit()
     }

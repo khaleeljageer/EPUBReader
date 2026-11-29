@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
@@ -63,6 +64,10 @@ internal fun ReaderScreen(
     barsVisible: Boolean,
     actions: ReaderActions,
     modifier: Modifier = Modifier,
+    /** Room kept free at the start for a side panel (tablet Contents); the page re-lays out next to it. */
+    startInset: Dp = 0.dp,
+    /** True while a full-screen layer covers the Reader: its controls are hidden from TalkBack. */
+    coveredByLayer: Boolean = false,
     overlay: @Composable (pageOffset: IntOffset, minTop: Dp) -> Unit = { _, _ -> },
     page: @Composable (Modifier) -> Unit,
 ) {
@@ -73,9 +78,11 @@ internal fun ReaderScreen(
     val pageTop: Dp = max(Sizes.pageInsetTop, statusTop + Sizes.topBarHeight + Spacing.s4)
     val pageBottom: Dp = navBottom + Sizes.pageInsetBottom
 
-    Box(modifier.fillMaxSize().background(ReaderTheme.colors.page)) {
+    val hiddenFromTalkBack = if (coveredByLayer) Modifier.clearAndSetSemantics {} else Modifier
+    Box(modifier.fillMaxSize().background(ReaderTheme.colors.page).then(hiddenFromTalkBack)) {
         page(
             Modifier
+                .padding(start = startInset)
                 .align(Alignment.TopCenter)
                 .widthIn(max = Sizes.readingColumnMaxWidth)
                 .fillMaxSize()

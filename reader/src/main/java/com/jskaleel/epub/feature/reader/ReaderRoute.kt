@@ -15,6 +15,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,7 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -35,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jskaleel.epub.designsystem.theme.EpubTheme
 import com.jskaleel.epub.designsystem.theme.Motion
 import com.jskaleel.epub.designsystem.theme.ReaderTheme
+import com.jskaleel.epub.designsystem.theme.Sizes
 import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
 import com.jskaleel.epub.feature.appearance.AppearanceSheet
@@ -138,7 +142,12 @@ internal fun ReaderRoute(
                 }
                 PageKeys(enabled = currentSettings.volumeKeysTurnPages, onPageKey = viewModel::onPageKey)
 
+                val isWide = LocalConfiguration.current.screenWidthDp >= TWO_PANE_MIN_WIDTH_DP
+                // On tablets Contents sits beside the page; elsewhere layers cover the Reader completely.
+                val contentsBeside = isWide && layer == ReaderLayer.CONTENTS
                 ReaderScreen(
+                    startInset = if (contentsBeside) Sizes.contentsPanelWidth else 0.dp,
+                    coveredByLayer = layer != ReaderLayer.NONE && !contentsBeside,
                     state = state,
                     barsVisible = barsVisible,
                     actions = ReaderActions(
@@ -200,6 +209,7 @@ internal fun ReaderRoute(
                         },
                         onSelectionChanged = annotations::onSelectionChanged,
                         onHighlightTapped = annotations::onHighlightTapped,
+                        hiddenFromAccessibility = layer != ReaderLayer.NONE && !contentsBeside,
                         modifier = modifier,
                     )
                 }
@@ -211,7 +221,11 @@ internal fun ReaderRoute(
                     enter = slideInHorizontally { -it } + fadeIn(),
                     exit = slideOutHorizontally { -it } + fadeOut(),
                 ) {
-                    ContentsRoute(onClose = { layer = ReaderLayer.NONE })
+                    ContentsRoute(
+                        onClose = { layer = ReaderLayer.NONE },
+                        isSidePanel = isWide,
+                        modifier = if (isWide) Modifier.width(Sizes.contentsPanelWidth) else Modifier,
+                    )
                 }
                 AnimatedVisibility(
                     visible = layer == ReaderLayer.SEARCH,
@@ -239,6 +253,9 @@ internal fun ReaderRoute(
         }
     }
 }
+
+/** Contents becomes a side panel next to the page from this width (CLAUDE.md §9 list-detail). */
+private const val TWO_PANE_MIN_WIDTH_DP = 840
 
 /** Full-screen layers drawn over the Reader. */
 internal enum class ReaderLayer { NONE, CONTENTS, SEARCH, LISTEN }

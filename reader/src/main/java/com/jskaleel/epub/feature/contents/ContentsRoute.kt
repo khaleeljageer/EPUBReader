@@ -4,7 +4,8 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,7 +39,13 @@ import kotlinx.coroutines.launch
 
 /** The Contents screen as a full-screen layer over the Reader (the book stays loaded underneath). */
 @Composable
-internal fun ContentsRoute(onClose: () -> Unit, viewModel: ContentsViewModel = hiltViewModel()) {
+internal fun ContentsRoute(
+    onClose: () -> Unit,
+    /** Tablet side panel: stays open after a jump, so the page next to it changes (list-detail). */
+    isSidePanel: Boolean = false,
+    modifier: Modifier = Modifier,
+    viewModel: ContentsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val noteEditor by viewModel.noteEditor.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(ContentsTab.CONTENTS) }
@@ -58,7 +65,7 @@ internal fun ContentsRoute(onClose: () -> Unit, viewModel: ContentsViewModel = h
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
-                ContentsEffect.Navigated -> onClose()
+                ContentsEffect.Navigated -> if (!isSidePanel) onClose()
 
                 ContentsEffect.Deleted -> scope.launch {
                     val result = snackbar.showSnackbar(deletedText, actionLabel = undoText, withDismissAction = true)
@@ -68,7 +75,7 @@ internal fun ContentsRoute(onClose: () -> Unit, viewModel: ContentsViewModel = h
         }
     }
 
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Box(modifier.fillMaxHeight().fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)) {
         ContentsScreen(
             state = state,
             tab = tab,

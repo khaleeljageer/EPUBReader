@@ -73,6 +73,8 @@ internal fun EpubNavigatorHost(
     onSelectionChanged: (TextSelection?) -> Unit,
     onHighlightTapped: (highlightId: Long, rect: PageRect?) -> Unit,
     modifier: Modifier = Modifier,
+    /** Hides the book from TalkBack while another screen covers it. */
+    hiddenFromAccessibility: Boolean = false,
 ) {
     val openedBook = book as OpenedBook
     val activity = LocalActivity.current as FragmentActivity
@@ -97,6 +99,13 @@ internal fun EpubNavigatorHost(
     AndroidView(
         modifier = modifier,
         factory = { viewContext -> FragmentContainerView(viewContext).apply { id = containerId } },
+        update = { view ->
+            view.importantForAccessibility = if (hiddenFromAccessibility) {
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            } else {
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            }
+        },
     )
 
     DisposableEffect(openedBook, containerId) {

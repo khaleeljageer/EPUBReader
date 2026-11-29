@@ -70,21 +70,12 @@ class ReaderSettingsMapperTest {
     }
 
     @Test
-    fun `publisher styles stay on for untouched latin books`() {
-        val prefs = ReaderSettingsMapper.toEpubPreferences(ReaderSettings.DEFAULT, "en")
-        assertTrue(prefs.publisherStyles!!)
-        assertNull(prefs.hyphens)
-    }
-
-    @Test
-    fun `changing line height, letter spacing or alignment turns publisher styles off`() {
-        listOf(
-            ReaderSettings(lineHeight = 1.5),
-            ReaderSettings(letterSpacingSp = 0.3),
-            ReaderSettings(align = ReaderTextAlign.LEFT),
-        ).forEach { settings ->
-            assertFalse(ReaderSettingsMapper.toEpubPreferences(settings, "en").publisherStyles!!)
-        }
+    fun `reader typography always applies, so the sheet's defaults match the page`() {
+        val latin = ReaderSettingsMapper.toEpubPreferences(ReaderSettings.DEFAULT, "en")
+        assertFalse(latin.publisherStyles!!)
+        assertEquals(1.8, latin.lineHeight!!, 1e-9)
+        assertEquals(TextAlign.JUSTIFY, latin.textAlign)
+        assertNull(latin.hyphens)
     }
 
     @Test

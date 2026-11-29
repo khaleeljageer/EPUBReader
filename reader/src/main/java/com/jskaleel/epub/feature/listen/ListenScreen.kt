@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -187,12 +189,22 @@ private fun ReadAlongText(state: ListenUiState, onSentence: (Sentence) -> Unit) 
         paragraphStarts.indexOfLast { it <= c }.coerceAtMost(state.paragraphs.lastIndex)
     }
 
+    val layouts = remember(state.paragraphs) { mutableStateMapOf<Int, TextLayoutResult>() }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val thirdPx = with(LocalDensity.current) { (maxHeight / 3).roundToPx() }
         LaunchedEffect(current) {
             fade.snapTo(0f)
             if (currentParagraph != null && currentParagraph >= 0) {
-                listState.animateScrollToItem(currentParagraph, scrollOffset = -thirdPx)
+                // Put the spoken sentence's own line a third of the way down, even inside a long paragraph.
+                val firstInParagraph = paragraphStarts[currentParagraph]
+                val charOffset = state.paragraphs[currentParagraph].sentences
+                    .take(current - firstInParagraph)
+                    .sumOf { it.text.length + 1 }
+                val lineTop = layouts[currentParagraph]?.let { layout ->
+                    layout.getLineTop(layout.getLineForOffset(charOffset.coerceAtMost(layout.layoutInput.text.length)))
+                } ?: 0f
+                listState.animateScrollToItem(currentParagraph, scrollOffset = lineTop.toInt() - thirdPx)
             }
             fade.animateTo(1f, tween(Motion.TTS_HIGHLIGHT_FADE_MILLIS))
         }

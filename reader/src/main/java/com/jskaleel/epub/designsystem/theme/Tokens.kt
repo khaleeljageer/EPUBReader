@@ -97,6 +97,9 @@ internal object Sizes {
     val playButton = 64.dp
     val voiceCardHeight = 52.dp
     val listenSheetHeight = 488.dp
+
+    /** Contents beside the page on tablets (≥ 840 dp). */
+    val contentsPanelWidth = 400.dp
 }
 
 internal object Elevation {

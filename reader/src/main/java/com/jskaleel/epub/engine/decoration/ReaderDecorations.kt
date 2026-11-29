@@ -16,6 +16,10 @@ import org.readium.r2.navigator.html.HtmlDecorationTemplates
 @Parcelize
 internal data class HighlightFillStyle(val cssColor: String) : Decoration.Style
 
+/** Never applied: only carries [ReaderDecorations]' page-layout stylesheet into every page. */
+@Parcelize
+internal data object LayoutFixesStyle : Decoration.Style
+
 /** The sentence being read aloud (accent tint, CLAUDE.md §6.7). */
 @Parcelize
 internal data class TtsUtteranceStyle(val cssColor: String) : Decoration.Style
@@ -39,7 +43,28 @@ internal object ReaderDecorations {
     /** The design's note icon (a chat bubble), 16 px. */
     private const val NOTE_ICON_PATH = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
 
+    /**
+     * Page-layout fixes. Readium has no option for custom CSS, but it injects every registered decoration template's
+     * stylesheet into each page at load, so these rules ride on a template that is never applied.
+     *
+     * Publisher tables with fixed cell widths (e.g. Google Docs exports, 450 pt wide) are wider than a page column;
+     * in paginated mode they then spill over the text of the next page. Keep tables and cells within the column.
+     */
+    private val LAYOUT_FIXES = """
+        table { width: auto !important; max-width: 100% !important; table-layout: auto !important; }
+        td, th { width: auto !important; max-width: 100% !important; overflow-wrap: anywhere; }
+    """.trimIndent()
+
     fun registerTemplates(templates: HtmlDecorationTemplates) {
+        templates.set(
+            LayoutFixesStyle::class,
+            HtmlDecorationTemplate(
+                layout = HtmlDecorationTemplate.Layout.BOUNDS,
+                width = HtmlDecorationTemplate.Width.WRAP,
+                element = { "<div></div>" },
+                stylesheet = LAYOUT_FIXES,
+            ),
+        )
         templates.set(
             TtsUtteranceStyle::class,
             HtmlDecorationTemplate(

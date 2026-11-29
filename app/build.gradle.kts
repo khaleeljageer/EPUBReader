@@ -18,6 +18,8 @@ android {
             optimization {
                 enable = false
             }
+            // Sample app only: lets a release build be installed for performance checks.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

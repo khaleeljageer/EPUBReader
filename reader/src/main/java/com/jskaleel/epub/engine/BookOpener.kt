@@ -2,6 +2,7 @@ package com.jskaleel.epub.engine
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import com.jskaleel.epub.EpubReaderConfig
 import com.jskaleel.epub.data.repository.LibraryRepository
 import com.jskaleel.epub.model.BookMetadata
@@ -39,6 +40,7 @@ internal class BookOpener @Inject constructor(
     private val library: LibraryRepository,
 ) {
     suspend fun open(config: EpubReaderConfig): OpenBookResult = withContext(Dispatchers.IO) {
+        val started = SystemClock.elapsedRealtime()
         val source = sourceResolver.resolve(config.source).getOrElse { error ->
             Timber.w(error, "Couldn't resolve %s", config.source)
             return@withContext OpenBookResult.Failure(error.toOpenBookError())
@@ -77,6 +79,7 @@ internal class BookOpener @Inject constructor(
             ),
         )
         val book = library.onBookOpened(metadata)
+        Timber.i("Opened \"%s\" in %d ms", book.title, SystemClock.elapsedRealtime() - started)
         OpenBookResult.Success(OpenedBook(book, publication))
     }
 
