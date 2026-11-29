@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 internal data object ReaderDestination
 
 /**
- * Screens inside the reader activity. Contents, Search, Listen and the Appearance sheet are added in their
+ * Screens inside the reader activity. Contents, Search and Listen are added in their
  * phases; until then their buttons do nothing.
  */
 @Composable
@@ -23,7 +23,6 @@ internal fun ReaderNavHost(onClose: () -> Unit) {
                 onClose = onClose,
                 onOpenContents = {},
                 onOpenSearch = {},
-                onOpenAppearance = {},
                 onListen = {},
             )
         }

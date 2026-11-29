@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import com.jskaleel.epub.designsystem.theme.Motion
 import com.jskaleel.epub.designsystem.theme.ReaderTheme
 import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
+import com.jskaleel.epub.feature.appearance.AppearanceSheet
 import com.jskaleel.epub.model.ReadingTheme
 import com.jskaleel.epub.session.OpenState
 import kotlinx.coroutines.launch
@@ -35,15 +37,16 @@ internal fun ReaderRoute(
     onClose: () -> Unit,
     onOpenContents: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenAppearance: () -> Unit,
     onListen: () -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
 ) {
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
     val openState by viewModel.openState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val touchExploration = rememberTouchExplorationEnabled()
-    val barsVisible = state.barsVisible || touchExploration
+    // The reader bars step aside while the Appearance sheet is open (as in the design).
+    val barsVisible = (state.barsVisible || touchExploration) && !showAppearance
     val readingTheme = settings?.theme ?: ReadingTheme.PAPER
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.onStop() }
@@ -51,7 +54,7 @@ internal fun ReaderRoute(
     EpubTheme(readingTheme) {
         ReaderSystemEffects(
             isDarkTheme = readingTheme.isDark,
-            barsVisible = barsVisible,
+            barsVisible = barsVisible || showAppearance,
             keepScreenOnMinutes = settings?.keepScreenOnMinutes ?: 0,
             interactionKey = state.page to barsVisible,
         )
@@ -96,7 +99,7 @@ internal fun ReaderRoute(
                         onToggleBookmark = {
                             scope.launch { viewModel.toggleBookmark(navigator?.visibleText()) }
                         },
-                        onOpenAppearance = onOpenAppearance,
+                        onOpenAppearance = { showAppearance = true },
                         onListen = onListen,
                         onScrub = viewModel::scrubTo,
                     ),
@@ -111,6 +114,9 @@ internal fun ReaderRoute(
                         onTap = viewModel::onTap,
                         modifier = modifier,
                     )
+                }
+                if (showAppearance) {
+                    AppearanceSheet(onDismiss = { showAppearance = false })
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.jskaleel.epub.feature.reader
 
 import android.content.Context
+import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -36,6 +37,8 @@ internal fun ReaderSystemEffects(
     LaunchedEffect(controller, isDarkTheme) {
         controller.isAppearanceLightStatusBars = !isDarkTheme
         controller.isAppearanceLightNavigationBars = !isDarkTheme
+        // Let the page colour show behind 3-button navigation instead of a white/black scrim.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
     }
 
     LaunchedEffect(controller, barsVisible) {

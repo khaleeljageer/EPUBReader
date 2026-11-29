@@ -33,25 +33,38 @@ internal sealed interface OpenState {
  * The book open in one reader activity, shared by every screen inside it (Reader, Contents, Search, Listen).
  * Survives configuration changes and closes the book when the activity finishes for good.
  */
+internal interface ReaderSession {
+    val openState: StateFlow<OpenState>
+
+    /** Where the reader is now; other screens use it to mark the current chapter or scope a search. */
+    val currentLocation: StateFlow<BookLocation?>
+
+    /** Locations other screens asked the reader to go to (a TOC entry, a search result…). */
+    val requestedLocations: Flow<BookLocation>
+
+    /** Opens the book once; later calls (e.g. after rotation) are ignored. */
+    fun open(config: EpubReaderConfig)
+
+    fun onLocationChanged(location: BookLocation)
+
+    fun requestLocation(location: BookLocation)
+}
+
 @ActivityRetainedScoped
-internal class ReaderSession @Inject constructor(
+internal class DefaultReaderSession @Inject constructor(
     private val bookOpener: BookOpener,
     lifecycle: ActivityRetainedLifecycle,
-) {
+) : ReaderSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _openState = MutableStateFlow<OpenState>(OpenState.Loading)
-    val openState: StateFlow<OpenState> = _openState.asStateFlow()
+    override val openState: StateFlow<OpenState> = _openState.asStateFlow()
 
     private val _currentLocation = MutableStateFlow<BookLocation?>(null)
-
-    /** Where the reader is now; other screens use it to mark the current chapter or scope a search. */
-    val currentLocation: StateFlow<BookLocation?> = _currentLocation.asStateFlow()
+    override val currentLocation: StateFlow<BookLocation?> = _currentLocation.asStateFlow()
 
     private val navigationRequests = Channel<BookLocation>(Channel.CONFLATED)
-
-    /** Locations other screens asked the reader to go to (a TOC entry, a search result…). */
-    val requestedLocations: Flow<BookLocation> = navigationRequests.receiveAsFlow()
+    override val requestedLocations: Flow<BookLocation> = navigationRequests.receiveAsFlow()
 
     private var started = false
 
@@ -62,8 +75,7 @@ internal class ReaderSession @Inject constructor(
         }
     }
 
-    /** Opens the book once; later calls (e.g. after rotation) are ignored. */
-    fun open(config: EpubReaderConfig) {
+    override fun open(config: EpubReaderConfig) {
         if (started) return
         started = true
         scope.launch {
@@ -74,11 +86,11 @@ internal class ReaderSession @Inject constructor(
         }
     }
 
-    fun onLocationChanged(location: BookLocation) {
+    override fun onLocationChanged(location: BookLocation) {
         _currentLocation.value = location
     }
 
-    fun requestLocation(location: BookLocation) {
+    override fun requestLocation(location: BookLocation) {
         navigationRequests.trySend(location)
     }
 }

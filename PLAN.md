@@ -264,8 +264,18 @@ Robolectric or instrumented test.
   Not yet wired (buttons present, no destination): Contents (Phase 7), Search (Phase 8), Aa (Phase 5), Listen
   (Phase 9). The volume-key setting has no UI toggle in the design; it is stored in `ReaderSettings` for a later
   settings entry point.
-  Tests: tap zones (LTR/RTL/edge cases), page matching. A ReaderViewModel test with fakes is still to do: it needs
-  `ReaderSession` behind an interface.
+  Tests: tap zones (LTR/RTL/edge cases), page matching.
+- **Phase 5: done.** Appearance sheet (`feature.appearance`): ModalBottomSheet without scrim (page stays visible;
+  tapping the page closes the sheet without turning it), header Appearance · Reset · Done, theme swatches, font
+  chips, the four steppers in one group (Tamil ranges: line height ≥ 1.6, letter spacing ≥ 0), alignment control.
+  Changes show in the sheet at once and are written after 60 ms, so hold-to-repeat collapses into one write per
+  pause and the page repaints live (verified on device: theme and font size update behind the sheet). The reader
+  bars step aside while the sheet is open. Reset restores the §6.2 defaults and keeps other preferences.
+  Fixes found on device: the sheet's tonal elevation greyed the sheet colour (now 0, exact theme colours), and the
+  3-button nav-bar scrim stayed white in tinted themes (contrast enforcement off in the reader).
+  `ReaderSession` is now an interface (`DefaultReaderSession` bound in `ActivityRetainedComponent`) so screen
+  ViewModels can be tested with `FakeReaderSession`. Tests: AppearanceViewModel (immediate UI, debounced save,
+  repeats collapse, Tamil limits, reset).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
