@@ -5,6 +5,7 @@ import com.jskaleel.epub.engine.BookOpener
 import com.jskaleel.epub.engine.OpenBookError
 import com.jskaleel.epub.engine.OpenBookResult
 import com.jskaleel.epub.engine.ReadableBook
+import com.jskaleel.epub.engine.tts.ReadAloud
 import com.jskaleel.epub.model.BookLocation
 import dagger.hilt.android.ActivityRetainedLifecycle
 import dagger.hilt.android.scopes.ActivityRetainedScoped
@@ -61,6 +62,7 @@ internal interface ReaderSession {
 @ActivityRetainedScoped
 internal class DefaultReaderSession @Inject constructor(
     private val bookOpener: BookOpener,
+    private val readAloud: ReadAloud,
     lifecycle: ActivityRetainedLifecycle,
 ) : ReaderSession {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -79,7 +81,11 @@ internal class DefaultReaderSession @Inject constructor(
     init {
         lifecycle.addOnClearedListener {
             scope.cancel()
-            (openState.value as? OpenState.Ready)?.book?.let { (it as? AutoCloseable)?.close() }
+            (openState.value as? OpenState.Ready)?.book?.let { book ->
+                // Read-aloud uses this publication; stop it before the book is closed.
+                if (readAloud.state.value?.bookId == book.book.id) readAloud.stop()
+                (book as? AutoCloseable)?.close()
+            }
         }
     }
 

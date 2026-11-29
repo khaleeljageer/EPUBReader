@@ -25,6 +25,9 @@ internal interface ReaderNavigator {
 
     /** Marks a search hit on the page; null clears it. */
     suspend fun showSearchHit(location: BookLocation?)
+
+    /** Marks the sentence being read aloud; null clears it. */
+    suspend fun showTtsUtterance(location: BookLocation?, tint: Color)
 }
 
 internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) : ReaderNavigator {
@@ -55,6 +58,10 @@ internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) 
     }
 
     override fun clearSelection() = fragment.clearSelection()
+
+    override suspend fun showTtsUtterance(location: BookLocation?, tint: Color) {
+        fragment.applyDecorations(ReaderDecorations.ttsDecoration(location, tint), ReaderDecorations.TTS_GROUP)
+    }
 
     override suspend fun showSearchHit(location: BookLocation?) {
         fragment.applyDecorations(ReaderDecorations.searchHitDecoration(location), ReaderDecorations.SEARCH_GROUP)

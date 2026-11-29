@@ -16,6 +16,10 @@ import org.readium.r2.navigator.html.HtmlDecorationTemplates
 @Parcelize
 internal data class HighlightFillStyle(val cssColor: String) : Decoration.Style
 
+/** The sentence being read aloud (accent tint, CLAUDE.md §6.7). */
+@Parcelize
+internal data class TtsUtteranceStyle(val cssColor: String) : Decoration.Style
+
 /** The search hit the reader jumped to (yellow at 0.55, CLAUDE.md §5.2). */
 @Parcelize
 internal data class SearchHitStyle(val cssColor: String) : Decoration.Style
@@ -27,6 +31,7 @@ internal data class NoteMarkerStyle(val cssColor: String) : Decoration.Style
 internal object ReaderDecorations {
     const val HIGHLIGHTS_GROUP = "highlights"
     const val SEARCH_GROUP = "search"
+    const val TTS_GROUP = "tts"
 
     private const val HIGHLIGHT_PREFIX = "hl-"
     private const val NOTE_PREFIX = "note-"
@@ -35,6 +40,18 @@ internal object ReaderDecorations {
     private const val NOTE_ICON_PATH = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
 
     fun registerTemplates(templates: HtmlDecorationTemplates) {
+        templates.set(
+            TtsUtteranceStyle::class,
+            HtmlDecorationTemplate(
+                layout = HtmlDecorationTemplate.Layout.BOXES,
+                width = HtmlDecorationTemplate.Width.WRAP,
+                element = { decoration ->
+                    val style = decoration.style as TtsUtteranceStyle
+                    """<div class="epub-reader-tts" style="background-color: ${style.cssColor} !important"></div>"""
+                },
+                stylesheet = ".epub-reader-tts { border-radius: 3px; }",
+            ),
+        )
         templates.set(
             SearchHitStyle::class,
             HtmlDecorationTemplate(
@@ -109,6 +126,12 @@ internal object ReaderDecorations {
     }
 
     private const val SEARCH_HIT_ID = "search-hit"
+    private const val TTS_ID = "tts-utterance"
+
+    fun ttsDecoration(location: BookLocation?, tint: Color): List<Decoration> {
+        val locator = location?.toLocator() ?: return emptyList()
+        return listOf(Decoration(TTS_ID, locator, TtsUtteranceStyle(tint.toCss())))
+    }
 
     /** The highlight a tapped decoration belongs to (its fill or its note marker). */
     fun highlightIdOf(decorationId: String): Long? =

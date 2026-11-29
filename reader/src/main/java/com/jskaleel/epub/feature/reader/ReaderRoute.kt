@@ -9,7 +9,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +39,7 @@ import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
 import com.jskaleel.epub.feature.appearance.AppearanceSheet
 import com.jskaleel.epub.feature.contents.ContentsRoute
+import com.jskaleel.epub.feature.listen.ListenRoute
 import com.jskaleel.epub.feature.notes.ActiveSelection
 import com.jskaleel.epub.feature.notes.AnnotationEffect
 import com.jskaleel.epub.feature.notes.AnnotationViewModel
@@ -53,8 +56,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ReaderRoute(
     onClose: () -> Unit,
-    onListen: () -> Unit,
-    onSpeakFrom: (BookLocation) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
     annotations: AnnotationViewModel = hiltViewModel(),
 ) {
@@ -62,6 +63,7 @@ internal fun ReaderRoute(
     // Contents (and later Search and Listen) are layers over the Reader, so the book stays loaded behind them.
     var layer by rememberSaveable { mutableStateOf(ReaderLayer.NONE) }
     var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var listenFrom by remember { mutableStateOf<BookLocation?>(null) }
     BackHandler(enabled = layer != ReaderLayer.NONE) { layer = ReaderLayer.NONE }
     val openState by viewModel.openState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -111,6 +113,11 @@ internal fun ReaderRoute(
                 LaunchedEffect(navigator, searchHit) {
                     navigator?.showSearchHit(searchHit)
                 }
+                val ttsUtterance by viewModel.ttsUtterance.collectAsStateWithLifecycle()
+                val ttsTint = ReaderTheme.colors.accentTint
+                LaunchedEffect(navigator, ttsUtterance, ttsTint) {
+                    navigator?.showTtsUtterance(ttsUtterance, ttsTint)
+                }
                 LaunchedEffect(navigator) {
                     val nav = navigator ?: return@LaunchedEffect
                     annotations.effects.collect { effect ->
@@ -145,7 +152,10 @@ internal fun ReaderRoute(
                             scope.launch { viewModel.toggleBookmark(navigator?.visibleText()) }
                         },
                         onOpenAppearance = { showAppearance = true },
-                        onListen = onListen,
+                        onListen = {
+                            listenFrom = null
+                            layer = ReaderLayer.LISTEN
+                        },
                         onScrub = viewModel::scrubTo,
                     ),
                     overlay = { pageOffset, minTop ->
@@ -163,7 +173,8 @@ internal fun ReaderRoute(
                                     annotations.dismiss()
                                 },
                                 onSpeak = {
-                                    onSpeakFrom(active.location)
+                                    listenFrom = active.location
+                                    layer = ReaderLayer.LISTEN
                                     annotations.dismiss()
                                 },
                                 onSearch = {
@@ -209,6 +220,13 @@ internal fun ReaderRoute(
                 ) {
                     SearchRoute(initialQuery = searchQuery, onClose = { layer = ReaderLayer.NONE })
                 }
+                AnimatedVisibility(
+                    visible = layer == ReaderLayer.LISTEN,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                ) {
+                    ListenRoute(startFrom = listenFrom, onClose = { layer = ReaderLayer.NONE })
+                }
                 noteEditor?.let { editor ->
                     NoteEditorSheet(
                         state = editor,
@@ -223,7 +241,7 @@ internal fun ReaderRoute(
 }
 
 /** Full-screen layers drawn over the Reader. */
-internal enum class ReaderLayer { NONE, CONTENTS, SEARCH }
+internal enum class ReaderLayer { NONE, CONTENTS, SEARCH, LISTEN }
 
 private val ActiveSelection.text: String
     get() = when (this) {

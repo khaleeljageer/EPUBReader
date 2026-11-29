@@ -11,19 +11,15 @@ import kotlinx.serialization.Serializable
 internal data object ReaderDestination
 
 /**
- * Screens inside the reader activity. Contents and Search are layers inside the Reader; Listen is added in its
- * phases; until then their buttons do nothing.
+ * Screens inside the reader activity. Contents, Search and Listen are layers inside the Reader (not destinations),
+ * so the book stays loaded behind them.
  */
 @Composable
 internal fun ReaderNavHost(onClose: () -> Unit) {
     val navController = rememberNavController()
     NavHost(navController = navController, startDestination = ReaderDestination) {
         composable<ReaderDestination> {
-            ReaderRoute(
-                onClose = onClose,
-                onListen = {},
-                onSpeakFrom = {},
-            )
+            ReaderRoute(onClose = onClose)
         }
     }
 }

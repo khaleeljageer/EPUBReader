@@ -324,6 +324,31 @@ Robolectric or instrumented test.
   Found on device and fixed: the search field's initial empty text overwrote a query passed in from the selection
   bar. Tests: TextMatcher (case, diacritics, Tamil vowel signs, NFC, whole word), SearchViewModel (debounce + NFC,
   lazy paging, chapter scope, notes & highlights scope, opening a result).
+- **Phase 9: done.** Listen / read aloud (`feature.listen`, `engine.tts`):
+  - `TtsController` (Hilt singleton behind the `ReadAloud` interface) runs Readium's `AndroidTtsNavigator`;
+    `ReaderMediaService` (Media3 `MediaSessionService`, `foregroundServiceType="mediaPlayback"`) publishes its
+    player, so playback continues with the screen off and shows the media notification and lock-screen controls.
+    Readium's session adapter handles audio focus and headphone unplug ("becoming noisy").
+  - Voices come from Android `TextToSpeech` directly (`VoiceCatalog`): filtered to the book language, voices with
+    `KEY_FEATURE_NOT_INSTALLED` dropped, Online first then Offline, numbered "Voice 1…n", "High quality" for
+    quality ≥ HIGH, online voices disabled with "Needs internet" while offline. No voice → "Install voice data" and
+    "Open text-to-speech settings".
+  - Listen screen (layer over the Reader): header with Highlight toggle, read-along chapter text (Readium Content
+    API + the same sentence tokenizer as the TTS), spoken sentence tinted with a 200 ms fade, tap a sentence to jump;
+    player sheet with progress + "Sentence x of y · Page x of y" + Reset, transport, Speed/Pitch steppers, voice grid.
+    Voice/speed/pitch changes restart the current sentence so they're heard at once; settings saved per language.
+  - Reader: the spoken sentence is marked with a "tts" decoration, the Reader follows it page by page while playing,
+    and goes to the last spoken page when reading stops. Speak in the selection bar starts reading at the selection.
+    Closing the reader stops reading that book before its publication is closed.
+  - Library manifest adds FOREGROUND_SERVICE(_MEDIA_PLAYBACK), POST_NOTIFICATIONS (asked once on Listen, Android 13+),
+    ACCESS_NETWORK_STATE and a TTS-service `<queries>` entry.
+  Verified on device with Google's Tamil voices: playback, sentence progress, voice switch mid-sentence (same
+  sentence restarts), media session PLAYING, Reader mark, clean stop on closing the reader.
+  Found on device and fixed: read-along sentences rendered as blue underlined links (default link style).
+  Open note: read-along auto-scroll is per paragraph; a very long paragraph can push the spoken sentence below the
+  visible area (polish in Phase 11).
+  Tests: ListenViewModel (voice order/numbering/offline, start settings, voice switch restarts + saves, clamping
+  and reset, sentence matching, missing voice), speed formatting.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

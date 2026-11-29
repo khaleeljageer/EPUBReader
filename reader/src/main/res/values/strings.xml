@@ -95,6 +95,30 @@
         <item quantity="other">%1$d results</item>
     </plurals>
 
+    <!-- Listen -->
+    <string name="epub_listening">Listening</string>
+    <string name="epub_highlight">Highlight</string>
+    <string name="epub_sentence_page">Sentence %1$d of %2$d · Page %3$d of %4$d</string>
+    <string name="epub_sentence_of">Sentence %1$d of %2$d</string>
+    <string name="epub_tts_preparing">Preparing…</string>
+    <string name="epub_cd_previous_sentence">Previous sentence</string>
+    <string name="epub_cd_next_sentence">Next sentence</string>
+    <string name="epub_cd_play">Play</string>
+    <string name="epub_cd_pause">Pause</string>
+    <string name="epub_speed">Speed</string>
+    <string name="epub_pitch">Pitch</string>
+    <string name="epub_voice">Voice</string>
+    <string name="epub_voice_number">Voice %1$d</string>
+    <string name="epub_voice_online">Online</string>
+    <string name="epub_voice_offline">Offline</string>
+    <string name="epub_voice_high_quality">High quality</string>
+    <string name="epub_voice_needs_internet">Needs internet</string>
+    <string name="epub_tts_missing_title">No %1$s voice installed</string>
+    <string name="epub_tts_missing_body">Download the voice data in your device’s text-to-speech settings, then come back to listen.</string>
+    <string name="epub_tts_install_voice">Install voice data</string>
+    <string name="epub_tts_open_settings">Open text-to-speech settings</string>
+    <string name="epub_tts_failed">Reading aloud stopped because of an error. Try again or choose another voice.</string>
+
     <!-- Errors when opening a book -->
     <string name="epub_error_title">Can’t open this book</string>
     <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>

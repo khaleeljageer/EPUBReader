@@ -9,6 +9,7 @@ import com.jskaleel.epub.engine.LocationInfo
 import com.jskaleel.epub.engine.PageMatcher
 import com.jskaleel.epub.engine.ReadableBook
 import com.jskaleel.epub.engine.info
+import com.jskaleel.epub.engine.tts.ReadAloud
 import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.Bookmark
 import com.jskaleel.epub.model.ReaderSettings
@@ -78,6 +79,7 @@ internal class ReaderViewModel @Inject constructor(
     settingsRepository: ReaderSettingsRepository,
     private val bookmarks: BookmarkRepository,
     private val library: LibraryRepository,
+    private val readAloud: ReadAloud,
 ) : ViewModel() {
     val openState: StateFlow<OpenState> = session.openState
 
@@ -131,7 +133,13 @@ internal class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             session.requestedLocations.collect { commandChannel.send(ReaderCommand.GoTo(it)) }
         }
+        viewModelScope.launch { followReadAloud() }
     }
+
+    /** The sentence being read aloud in this book, marked on the page. */
+    val ttsUtterance: StateFlow<BookLocation?> = combine(readyBook, readAloud.state) { book, tts ->
+        tts?.takeIf { it.bookId == book.book.id }?.utteranceLocation
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The search hit to mark on the page (cleared once the reader leaves its page). */
     val searchHit: StateFlow<BookLocation?> = session.searchHit
@@ -151,6 +159,34 @@ internal class ReaderViewModel @Inject constructor(
     fun onPageChanged(pageIndex: Int, pageCount: Int) {
         position.update { it.copy(pageInResource = pageIndex + 1, pagesInResource = pageCount) }
         updateSearchHit()
+    }
+
+    /**
+     * While reading aloud, turns to the page of the spoken sentence; when reading stops, stays on the last spoken
+     * page (CLAUDE.md §6.7).
+     */
+    private suspend fun followReadAloud() {
+        var lastSpoken: BookLocation? = null
+        readAloud.state.collect { state ->
+            val book = (openState.value as? OpenState.Ready)?.book
+            val mine = state?.takeIf { book != null && it.bookId == book.book.id }
+            val spoken = mine?.utteranceLocation
+            if (mine == null) {
+                lastSpoken?.let { commandChannel.send(ReaderCommand.GoTo(it)) }
+                lastSpoken = null
+                return@collect
+            }
+            lastSpoken = spoken ?: lastSpoken
+            if (mine.isPlaying && spoken != null && !isOnCurrentPage(spoken)) {
+                commandChannel.send(ReaderCommand.GoTo(spoken))
+            }
+        }
+    }
+
+    private fun isOnCurrentPage(location: BookLocation): Boolean {
+        val target = location.info() ?: return true
+        val current = position.value.info ?: return false
+        return PageMatcher.isOnPage(target, current, position.value.pagesInResource)
     }
 
     /** Clears the search mark when the reader leaves the page it was shown on (CLAUDE.md §6.4). */
