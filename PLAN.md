@@ -224,6 +224,14 @@ Robolectric or instrumented test.
   themes. Tests: stepper maths, contrast ≥ 4.5:1 on page/sheet/chip in every theme, Robolectric stepper UI test.
   Followed the canvas where it differs from CLAUDE.md: theme swatches show "அ", and alignment is an icon segmented
   control styled like the canvas (48 dp touch targets) rather than Material's segmented buttons.
+- **Phase 2: done.** `com.jskaleel.epub.data`: Room `epub_reader.db` (book, bookmark, highlight, recent_search;
+  `bookId` indexed with cascade delete, schema exported to `reader/schemas/`), repositories (`LibraryRepository`
+  incl. position saving, `BookmarkRepository` and `HighlightRepository` with delete-returns-item for Undo,
+  `RecentSearchRepository` keeping the last 10 per book), and the DataStore-backed `ReaderSettingsRepository`
+  (`epub_reader_settings`, clamped values, corrupt-file fallback, TTS settings per language). Hilt modules install
+  into the host's `SingletonComponent`; the reader's DataStore is qualified so it can't clash with the host's.
+  Schema additions to §7: `progression` on bookmark/highlight (reading-order sorting) and `text` on highlight (lists
+  and "Notes & highlights" search). Tamil limits live in `ReaderSettings.effectiveFor(language)` / `Ranges`.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
