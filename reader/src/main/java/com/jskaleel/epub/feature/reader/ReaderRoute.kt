@@ -3,7 +3,13 @@ package com.jskaleel.epub.feature.reader
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +36,7 @@ import com.jskaleel.epub.designsystem.theme.ReaderTheme
 import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
 import com.jskaleel.epub.feature.appearance.AppearanceSheet
+import com.jskaleel.epub.feature.contents.ContentsRoute
 import com.jskaleel.epub.feature.notes.ActiveSelection
 import com.jskaleel.epub.feature.notes.AnnotationEffect
 import com.jskaleel.epub.feature.notes.AnnotationViewModel
@@ -45,7 +52,6 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ReaderRoute(
     onClose: () -> Unit,
-    onOpenContents: () -> Unit,
     onOpenSearch: () -> Unit,
     onListen: () -> Unit,
     onSearchText: (String) -> Unit,
@@ -54,6 +60,9 @@ internal fun ReaderRoute(
     annotations: AnnotationViewModel = hiltViewModel(),
 ) {
     var showAppearance by rememberSaveable { mutableStateOf(false) }
+    // Contents (and later Search and Listen) are layers over the Reader, so the book stays loaded behind them.
+    var layer by rememberSaveable { mutableStateOf(ReaderLayer.NONE) }
+    BackHandler(enabled = layer != ReaderLayer.NONE) { layer = ReaderLayer.NONE }
     val openState by viewModel.openState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,7 +76,7 @@ internal fun ReaderRoute(
     EpubTheme(readingTheme) {
         ReaderSystemEffects(
             isDarkTheme = readingTheme.isDark,
-            barsVisible = barsVisible || showAppearance,
+            barsVisible = barsVisible || showAppearance || layer != ReaderLayer.NONE,
             keepScreenOnMinutes = settings?.keepScreenOnMinutes ?: 0,
             interactionKey = state.page to barsVisible,
         )
@@ -123,7 +132,7 @@ internal fun ReaderRoute(
                     barsVisible = barsVisible,
                     actions = ReaderActions(
                         onBack = onClose,
-                        onOpenContents = onOpenContents,
+                        onOpenContents = { layer = ReaderLayer.CONTENTS },
                         onOpenSearch = onOpenSearch,
                         onToggleBookmark = {
                             scope.launch { viewModel.toggleBookmark(navigator?.visibleText()) }
@@ -178,6 +187,13 @@ internal fun ReaderRoute(
                 if (showAppearance) {
                     AppearanceSheet(onDismiss = { showAppearance = false })
                 }
+                AnimatedVisibility(
+                    visible = layer == ReaderLayer.CONTENTS,
+                    enter = slideInHorizontally { -it } + fadeIn(),
+                    exit = slideOutHorizontally { -it } + fadeOut(),
+                ) {
+                    ContentsRoute(onClose = { layer = ReaderLayer.NONE })
+                }
                 noteEditor?.let { editor ->
                     NoteEditorSheet(
                         state = editor,
@@ -190,6 +206,9 @@ internal fun ReaderRoute(
         }
     }
 }
+
+/** Full-screen layers drawn over the Reader. */
+internal enum class ReaderLayer { NONE, CONTENTS }
 
 private val ActiveSelection.text: String
     get() = when (this) {

@@ -41,6 +41,14 @@ internal class FakeReadableBook(
     override suspend fun positionCount(): Int = positions
 
     override suspend fun locationAt(progression: Double): BookLocation? = BookLocation("""{"p":$progression}""")
+
+    override suspend fun pageOf(location: BookLocation): Int? = pages[location]
+
+    override suspend fun locationOfPage(page: Int): BookLocation? =
+        if (page in 1..positions) locationJson(position = page) else null
+
+    /** Page numbers the fake reports for given locations. */
+    val pages = mutableMapOf<BookLocation, Int>()
 }
 
 internal class FakeReaderSession(book: ReadableBook? = FakeReadableBook()) : ReaderSession {

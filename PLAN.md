@@ -295,6 +295,22 @@ Robolectric or instrumented test.
   - Speak (Phase 9) and Search (Phase 8) in the bar call `onSpeakFrom` / `onSearchText`, wired in those phases.
   Tests: AnnotationViewModel (highlight, recolour, delete, note + bookmark, cancel, selection clearing), bar
   placement, decoration mapping and CSS colours.
+- **Phase 7: done.** Contents screen (`feature.contents`): header (cover, title, author · N chapters, current
+  chapter in accent, close), four tabs with counts, TOC (section headers, nesting indent, current-chapter dot and
+  tint, page numbers from Readium positions, opens scrolled to the current chapter), Bookmarks (swipe left or
+  long-press to delete, Undo snackbar), Notes (long-press menu: edit note in the note sheet, or delete), Highlights
+  (colour filter pills with names + empty state), "Go to page…" dialog and "Export notes" (Markdown via the share
+  sheet). Verified on device: TOC jump, current chapter, swipe delete + Undo, Back closes Contents.
+  Decisions:
+  - Contents is a full-screen layer over the Reader (not a navigation destination), so Readium's fragment stays
+    alive and the book isn't reloaded and re-paginated on return. Search and Listen will follow the same pattern.
+  - "Chapter N" is shown as the current TOC entry's title ("2. அன்பு · Page 15 of 86", "Reading: 2. அன்பு"),
+    falling back to the number when untitled: numbering by TOC position counts prefaces and doesn't match books' own
+    chapter numbers.
+  - The ≥ 840 dp two-pane layout moves to Phase 11 with the rest of the tablet work.
+  Found on device and fixed: a saved swipe-to-dismiss state made an undone bookmark delete itself again.
+  Tests: ContentsViewModel (TOC pages/headers, notes & colour filter, delete + undo, go to page, edit note),
+  NotesExporter.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

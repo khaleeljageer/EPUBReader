@@ -21,7 +21,6 @@ internal fun ReaderNavHost(onClose: () -> Unit) {
         composable<ReaderDestination> {
             ReaderRoute(
                 onClose = onClose,
-                onOpenContents = {},
                 onOpenSearch = {},
                 onListen = {},
                 onSearchText = {},

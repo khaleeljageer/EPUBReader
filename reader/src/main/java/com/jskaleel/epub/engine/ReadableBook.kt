@@ -20,4 +20,10 @@ internal interface ReadableBook {
 
     /** The location at [progression] (0–1) through the book, for the position slider. */
     suspend fun locationAt(progression: Double): BookLocation?
+
+    /** The book page (Readium position, 1-based) that contains [location]. */
+    suspend fun pageOf(location: BookLocation): Int?
+
+    /** The start of book page [page] (1-based), for "Go to page…". */
+    suspend fun locationOfPage(page: Int): BookLocation?
 }

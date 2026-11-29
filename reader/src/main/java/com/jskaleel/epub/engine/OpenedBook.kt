@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.shared.publication.Link
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.ReadingProgression
 import org.readium.r2.shared.publication.services.locateProgression
@@ -35,7 +36,11 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
     }
 
     private val positionsLock = Mutex()
-    private var cachedPositionCount: Int? = null
+    private var cachedPositions: List<Locator>? = null
+
+    private suspend fun allPositions(): List<Locator> = positionsLock.withLock {
+        cachedPositions ?: publication.positions().also { cachedPositions = it }
+    }
 
     override fun chapterIndexAt(location: BookLocation): Int? {
         val info = location.info() ?: return null
@@ -47,9 +52,21 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
         }
     }
 
-    override suspend fun positionCount(): Int = positionsLock.withLock {
-        cachedPositionCount ?: publication.positions().size.also { cachedPositionCount = it }
+    override suspend fun positionCount(): Int = allPositions().size
+
+    override suspend fun pageOf(location: BookLocation): Int? {
+        val info = location.info() ?: return null
+        info.position?.let { return it }
+        val progression = info.progression ?: 0.0
+        val positions = allPositions()
+        val inResource = positions.withIndex().filter { it.value.href.removeFragment().toString() == info.href }
+        val match =
+            inResource.lastOrNull { (it.value.locations.progression ?: 0.0) <= progression + PROGRESSION_EPSILON }
+                ?: inResource.firstOrNull()
+        return match?.index?.plus(1)
     }
+
+    override suspend fun locationOfPage(page: Int): BookLocation? = allPositions().getOrNull(page - 1)?.toBookLocation()
 
     override suspend fun locationAt(progression: Double): BookLocation? =
         publication.locateProgression(progression.coerceIn(0.0, 1.0))?.toBookLocation()
@@ -65,4 +82,8 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
     }
 
     override fun close() = publication.close()
+
+    private companion object {
+        const val PROGRESSION_EPSILON = 1e-6
+    }
 }

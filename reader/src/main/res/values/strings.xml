@@ -14,6 +14,7 @@
     <string name="epub_listen">Listen</string>
     <string name="epub_go_to_page">Go to page</string>
     <string name="epub_chapter_page">Chapter %1$d · Page %2$d of %3$d</string>
+    <string name="epub_titled_chapter_page">%1$s · Page %2$d of %3$d</string>
     <string name="epub_page_of">Page %1$d of %2$d</string>
     <string name="epub_page_counter">%1$d of %2$d</string>
 
@@ -49,6 +50,33 @@
     <string name="epub_also_bookmark">Also bookmark this page</string>
     <string name="epub_quote_chapter_page">%1$s · Page %2$d</string>
     <string name="epub_page_label">Page %1$d</string>
+
+    <!-- Contents -->
+    <string name="epub_cd_close_contents">Close and return to book</string>
+    <string name="epub_reading_chapter">Reading Chapter %1$d</string>
+    <string name="epub_reading_titled_chapter">Reading: %1$s</string>
+    <string name="epub_tab_contents">Contents</string>
+    <string name="epub_tab_bookmarks">Bookmarks %1$d</string>
+    <string name="epub_tab_notes">Notes %1$d</string>
+    <string name="epub_tab_highlights">Highlights %1$d</string>
+    <string name="epub_contents_sections">Sections</string>
+    <string name="epub_empty_bookmarks">No bookmarks yet. Tap the bookmark icon while reading to add one.</string>
+    <string name="epub_empty_notes">No notes yet. Select text and tap Note to add one.</string>
+    <string name="epub_empty_highlights">No highlights yet. Select text and pick a colour.</string>
+    <string name="epub_empty_highlights_colour">No highlights in this colour yet.</string>
+    <string name="epub_filter_all">All</string>
+    <string name="epub_go_to_page_ellipsis">Go to page…</string>
+    <string name="epub_export_notes">Export notes</string>
+    <string name="epub_export_untitled">Highlights</string>
+    <string name="epub_go_to_page_hint">Page (1–%1$d)</string>
+    <string name="epub_go_to_page_invalid">Enter a page from 1 to %1$d</string>
+    <string name="epub_go">Go</string>
+    <string name="epub_deleted">Deleted</string>
+    <string name="epub_undo">Undo</string>
+    <plurals name="epub_chapter_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
 
     <!-- Errors when opening a book -->
     <string name="epub_error_title">Can’t open this book</string>

@@ -158,6 +158,9 @@ internal fun ReaderBottomBar(
     val label = when {
         shownPage == null || count == null -> ""
 
+        state.chapterTitle != null && dragging == null ->
+            stringResource(R.string.epub_titled_chapter_page, state.chapterTitle, shownPage, count)
+
         state.chapterNumber != null && dragging == null ->
             stringResource(R.string.epub_chapter_page, state.chapterNumber, shownPage, count)
 

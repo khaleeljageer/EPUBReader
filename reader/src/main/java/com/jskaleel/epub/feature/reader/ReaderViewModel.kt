@@ -48,6 +48,8 @@ internal data class ReaderUiState(
     val page: Int? = null,
     val pageCount: Int? = null,
     val chapterNumber: Int? = null,
+    /** Title of the current TOC entry; shown instead of the number when present. */
+    val chapterTitle: String? = null,
     val progression: Double = 0.0,
     val isBookmarked: Boolean = false,
 )
@@ -115,6 +117,7 @@ internal class ReaderViewModel @Inject constructor(
             page = pos.info?.position ?: count?.let { (pos.progression * it).roundToInt().coerceIn(1, it) },
             pageCount = count,
             chapterNumber = chapterIndex?.plus(1),
+            chapterTitle = chapterIndex?.let { book.tableOfContents[it].title }?.takeIf { it.isNotBlank() },
             progression = pos.progression,
             isBookmarked = pos.info != null && marks.any { it.isOn(pos) },
         )
