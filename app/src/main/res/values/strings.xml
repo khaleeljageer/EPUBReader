@@ -1,3 +1,4 @@
 <resources>
-    <string name="app_name">SampleEpub</string>
+    <string name="app_name">Ebook Reader</string>
+    <string name="open_epub_file">Open EPUB from storage…</string>
 </resources>

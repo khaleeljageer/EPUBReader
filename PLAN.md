@@ -1,0 +1,223 @@
+# Ebook Reader — phased build plan
+
+Source of truth: `CLAUDE.md` (spec) + the design export in `~/Downloads/Ebook Reader UI-project`
+(7 artboards at 390 × 844: Main, Appearance, Contents, Search, Selection, Note, Listen).
+
+Each phase ends with `./gradlew assembleDebug testDebugUnitTest lint ktlintCheck` green, ready to commit, and a
+manual check on a device with the two bundled Tamil EPUBs (`app/src/main/assets/*.epub`) plus one English EPUB.
+Don't start the next phase while the build or tests fail.
+
+---
+
+## Starting point (as found on 2026-11-29)
+
+- `:app`: Compose shell with Hilt, two "Open Book" buttons and nothing wired up. Namespace `com.example.sampleepub`.
+- `:reader`: the earlier Compose implementation (`com.jskaleel.reader`, phases 1–8) has been **deleted in the
+  working tree** and replaced by an untracked copy of the **Readium test app** (`com.jskaleel.epub`, about 8.9k lines:
+  View/Fragment based, LCP/DRM, catalog, XML layouts). That doesn't match CLAUDE.md (Compose, feature modules, no DRM).
+- The four Tamil fonts are already in `reader/src/main/assets/fonts/`.
+- Version catalog: Readium **3.1.2** (latest on Maven Central is **3.4.0**), `readium-lcp` in the bundle, Retrofit/OkHttp
+  listed, minSdk 26 (CLAUDE.md says 24), compileSdk 37.
+
+**Approach:** build the reader as one reusable library module (`:reader`, `com.jskaleel.epub`) with `:app` as a sample host. Use the Readium test-app copy only as reference code
+(navigator fragment hosting, `MediaService`, TTS view model, search paging) and delete it from the build in Phase 0.
+
+---
+
+## Phase 0: Project foundation
+
+**Goal:** an empty multi-module project that builds, with the toolchain and conventions in place.
+
+- Create the modules from CLAUDE.md §4: `core:designsystem`, `core:data`, `core:reader`, `feature:library`,
+  `feature:reader`, `feature:appearance`, `feature:contents`, `feature:search`, `feature:notes`, `feature:listen`.
+- Add convention plugins in `build-logic/` (android-library, compose, hilt, room) so module build files stay short
+  and have no hard-coded versions.
+- Version catalog: Readium → 3.4.0; remove `readium-lcp`, Retrofit, OkHttp, Coil network (v1 is offline only);
+  add Turbine, Robolectric, ktlint, detekt, Media3 `session`/`common`, Inter.
+- Settle minSdk (24 per the spec, or keep 26; see Decisions).
+- Remove the old `:reader` module. Move the four fonts to `core/designsystem` (`res/font/`) and to the reader assets
+  (`assets/fonts/`). Add `assets/licenses/` with the OFL/GPL texts.
+- App: single activity, edge-to-edge, `NavHost` with empty destinations, Hilt `Application`.
+- Auto Backup rules that include the Room DB and DataStore.
+
+**Exit:** `assembleDebug`, `ktlintCheck` and `detekt` pass; the app launches to an empty Library screen.
+
+## Phase 1: Design system (`core:designsystem`)
+
+- `ReadingTheme` enum (Paper, Sepia, Mint, Dusk, Night) with every colour from §5.1, accent and accent tint,
+  selection colour, plus `toColorScheme()`.
+- `HighlightColor` (Yellow/Green/Blue/Pink): swatch, light fill, dark fill and name (§5.2); search-hit colour.
+- Typography: Inter UI + Hind Madurai for Tamil, tokens `titleMedium`, `bookTitle`, `body`, `label`, `caption`,
+  `overline`, `bookExcerpt`. `BookFont` enum for the 4 fonts (asset path + `FontFamily`).
+- Spacing, radius, elevation and motion tokens (320 ms page turn, 200 ms TTS fade, the "remove animations" check).
+- Shared components: `SettingStepper` (hold-to-repeat 400/120 ms, value rounded to the step, disabled ends,
+  live-region announcements, content descriptions), `SettingGroup`, `ThemeSwatch`, `FontChip`, `ColorDot`,
+  `PillButton`, `ReaderIconButton` (48 dp target).
+- A `@PreviewParameter` provider that renders every component in all 5 themes.
+
+**Tests:** stepper rounding and clamping, contrast ≥ 4.5:1 for each theme's text and muted text (unit test computing
+the WCAG ratio).
+
+## Phase 2: Data layer (`core:data`)
+
+- Room: `Book`, `Bookmark`, `Highlight`, `RecentSearch` (§7), `bookId` indexed, exported schema, type converters.
+  DAOs return `Flow`.
+- Repositories: `LibraryRepository`, `BookmarkRepository`, `HighlightRepository` (note ⇒ Notes tab),
+  `RecentSearchRepository` (keeps the last 10 per book), `PositionRepository`.
+- DataStore `ReaderSettingsRepository`: `ReaderSettings` with defaults from §6.2 and Tamil defaults from §11
+  (line height 1.8, minimum 1.6, no negative letter spacing), TTS speed/pitch/voice per language.
+- App-level models (`BookLocation` wraps the locator JSON) so no Readium types leak out of `core:reader`.
+
+**Tests:** in-memory Room DAO tests (Robolectric), repository tests with Turbine, settings defaults and clamping.
+
+## Phase 3: Reader core (`core:reader`)
+
+- `PublicationOpener`: AssetRetriever + PublicationOpener (streamer), errors mapped to app errors so a malformed EPUB
+  never crashes.
+- `ReaderSettingsMapper` → `EpubPreferences`: theme colours, `fontFamily` (the 4 declared fonts), `fontSize` ratio
+  (18 sp = 1.0), `lineHeight`, `letterSpacing` factor, `pageMargins` factor, `textAlign`, `publisherStyles = false`
+  when needed, hyphenation off for Tamil. Check each conversion against the Readium 3.4 docs.
+- `EpubNavigatorFactory` with `FontFamilyDeclaration`s for the 4 asset fonts, an Android-side `servedAssets` config,
+  and content insets (84/64 dp).
+- `ReaderEngine` facade: `currentLocation: Flow<BookLocation>`, `go(location)`, `goForward/Backward(animated)`,
+  `submit(settings)`, positions/progression, `tableOfContents`, decorations API (groups `highlights`, `search`, `tts`),
+  selection listener.
+- Stub hosting via `AndroidFragment` so the next phase can drop it into Compose.
+
+**Tests:** `ReaderSettingsMapper` (every unit conversion and edge value); opening a bundled sample EPUB in a
+Robolectric or instrumented test.
+
+## Phase 4: Reader screen + minimal library (features 2, 4)
+
+- Minimal Library: list of the bundled sample EPUBs plus already-imported books, so there's something to open.
+- `ReaderScreen`: full-bleed navigator, top bar (Back · title/author · Contents · Search · Bookmark · "Aa"), bottom
+  bar (position slider · "Chapter N · Page x of y" · Listen pill), page counter, bookmark ribbon.
+- Gestures: horizontal swipe (Readium paginated), tap zones 28/44/28 % mirrored for RTL, kept clear of
+  `systemGestures` insets, bars show/hide with immersive mode, volume-key paging (setting), no animation when
+  animations are off, keep TalkBack users' bars visible.
+- Bookmark toggle on the current locator (filled accent icon, switching content descriptions).
+- Position: save debounced on page change and in `onStop`, restore on open; update `Book.progression`.
+- System-bar icon contrast from the theme; predictive back.
+
+**Tests:** tap-zone logic (LTR/RTL, edge insets), ViewModel bookmark toggle with fakes. **Feature check:** 2 and 4 (toggle/ribbon).
+
+## Phase 5: Appearance sheet (features 8–13)
+
+- `ModalBottomSheet` without a scrim, max ~600 dp, scrollable; header Appearance · Reset · Done.
+- Background swatches, font chips ("தமிழ்" in each font), steppers (size 14–28, line 1.2–2.2, letter −0.5–2.0,
+  margins 12–56), alignment `SingleChoiceSegmentedButtonRow`.
+- Live apply: `submitPreferences` on each change, debounced ~60 ms while a button is held; tapping the page closes the
+  sheet without turning it; Reset restores the defaults (Tamil-aware).
+- Previews in all 5 themes.
+
+**Exit:** each change repaints the page behind the sheet in < 150 ms and survives a restart.
+
+## Phase 6: Selection bar, highlights and notes (features 3, 5)
+
+- Custom `SelectableNavigatorFragment.Listener` / action-mode replacement: a dark floating bar (#1F1F1F, 16 dp,
+  pointer) placed above or below the selection, with 4 colour dots · Note · Copy · Speak · Search.
+- Save `Highlight` (locator with text before/highlight/after) and render it through the `highlights` decoration group;
+  tap an existing highlight → the same bar with the colour ringed + Delete + Edit note.
+- `NoteEditorSheet` (scrim 38 %): quote box, note field, colour swatches, "Also bookmark this page"; a note always has
+  a highlight; note marker after highlights that have notes.
+- Speak and Search are stubs that hook into Phases 8 and 9.
+
+**Tests:** highlight repository create/update/delete, note ⇒ highlight invariant.
+
+## Phase 7: Contents screen (features 1, 3, 4, 5)
+
+- Header (cover 52 × 76, title, "Author · N chapters", "Reading Chapter N", Close).
+- 4 tabs with counts: Contents (nested TOC, indented 16 dp per level, current chapter tinted, page numbers from
+  positions), Bookmarks (swipe/long-press delete + Undo), Notes (tap = go, long-press = edit/delete),
+  Highlights (colour filter chips + empty state).
+- Footer: "Go to page…" dialog, "Export notes" → Markdown via the share sheet.
+- Two-pane list-detail at ≥ 840 dp.
+
+**Tests:** export formatter, TOC flattening/indent levels, current-chapter detection.
+
+## Phase 8: Search (feature 6)
+
+- Search field (keyboard up), scope chips (Whole book / This chapter / Notes & highlights / Match whole word),
+  "N results in M chapters", results grouped by chapter with the term marked + "Page n".
+- Readium `SearchService` through Paging 3, 300 ms debounce, cancel on query change; the Notes & highlights scope
+  queries Room. NFC normalisation, case and diacritics ignored.
+- Tap a result → go to it + temporary `search` decoration, cleared when leaving the page. Recent searches (last 10).
+- Wire the selection bar's Search action.
+
+**Tests:** normaliser (Tamil NFC, diacritics), whole-word filter, recent-search trimming.
+
+## Phase 9: Listen / TTS (feature 7)
+
+- `TtsNavigator` + `AndroidTtsEngine` in a Media3 `MediaSessionService`: notification, lock-screen controls,
+  audio focus, pause when headphones are unplugged (becoming-noisy).
+- `ListenScreen`: read-along text with the current sentence tinted (200 ms fade), auto-scroll to ~⅓ down,
+  tap a sentence to jump, Highlight checkbox; `tts` decoration mirrored in the Reader.
+- Player sheet: progress + "Sentence x of y · Page x of y" + Reset, transport, Speed/Pitch steppers,
+  voice grid (filtered to the book locale, not-installed voices excluded, Online first, "Voice 1…n",
+  High quality, offline handling). Switching voice while playing restarts the **same** sentence.
+- No-voice state with a button to the system TTS settings; settings remembered per language.
+- When playback stops, the Reader goes to the last spoken page. Wire the selection bar's Speak action.
+
+**Tests:** voice sorting/labelling/filtering, speed/pitch stepping, the restart-on-change logic with a fake engine.
+
+## Phase 10: Library and import
+
+- Grid/list sorted by last opened: cover, title, author, progress bar.
+- SAF picker (`application/epub+zip`) with persistable permission; `ACTION_VIEW`/`SEND` intent filters;
+  metadata and cover extraction; duplicate detection by stable id; error screen for malformed files.
+
+## Phase 11: Hardening and definition of done
+
+- Accessibility pass: TalkBack reaches every control, content descriptions, selected/toggle semantics, 48 dp targets,
+  font scale in the chrome.
+- Tablets/foldables (680 dp reading column, Contents two-pane), landscape, 360–600 dp widths.
+- Performance: cold open of a 5 MB EPUB < 1.5 s, no dropped frames while swiping (Macrobenchmark/baseline profile),
+  settings repaint < 150 ms.
+- Keep-screen-awake timeout, strings externalised (ready for `values-ta`), Compose UI tests for each screen,
+  visual comparison against the canvas in all 5 themes.
+- Run the §15 checklist on an Android 10+ device with a Tamil and an English EPUB.
+
+---
+
+## Feature → phase map
+
+| # | Feature | Phase |
+|---|---------|-------|
+| 1 | Table of contents | 7 |
+| 2 | Swipe page turning | 4 |
+| 3 | Notes | 6, 7 |
+| 4 | Bookmarks | 4, 7 |
+| 5 | Highlights | 6, 7 |
+| 6 | Search | 8 |
+| 7 | Text-to-speech | 9 |
+| 8–13 | Font, size, padding, alignment, spacing, theme | 3 (mapping), 5 (UI) |
+
+## Decisions (settled 2026-11-29)
+
+1. The deleted `com.jskaleel.reader` code stays gone. The untracked Readium test-app copy now lives in
+   `reference/readium-testapp/` (git-ignored, outside the build), kept only as reference code.
+2. **minSdk 24.**
+3. **Library packages:** `com.jskaleel.epub.*` (for example `com.jskaleel.epub.core.reader`,
+   `com.jskaleel.epub.feature.search`). The app keeps `com.example.sampleepub`.
+4. The two bundled Tamil EPUBs stay in `app/src/main/assets/` as debug samples until import lands in Phase 10.
+
+## Status
+
+- **Phase 0: done** (revised 2026-11-29: single library module). Build, unit tests, lint and ktlint pass; on an
+  Android 14 phone the sample app opens `EpubReaderActivity` from the library via `EpubReader.open(...)`.
+  - **Architecture:** `:reader` is the whole ebook reader (namespace `com.jskaleel.epub`), usable from any Hilt app.
+    Public API only: `EpubReader`, `EpubReaderConfig`, `EpubSource` (`FromUri` / `FromAsset` / `FromFile`); Kotlin
+    explicit API mode enforces it. What CLAUDE.md called `core/*` and `feature/*` modules are internal packages
+    (`designsystem`, `model`, `data`, `engine`, `feature.*`); see CLAUDE.md §4.
+  - Resources are prefixed `epub_`; assets live under `assets/epub_reader/` (fonts + OFL licences).
+  - Toolchain: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21 (Readium 3.4.0 is built with 2.4.20), KSP 2.3.14,
+    Hilt 2.60.1, Compose BOM 2026.11.01 (needs compileSdk 37.1), Gradle 9.6 with a 4 GB heap (Robolectric's
+    165 MB runtime jar failed to transform with 2 GB).
+  - Convention plugins in `build-logic/`: `epub.android.application`, `epub.android.library`,
+    `epub.android.compose`, `epub.android.room`, `epub.hilt`.
+  - ktlint only (`ktlintCheck`); detekt is left out for now because 1.23.x doesn't support Kotlin 2.4.
+- **Phase-plan adjustments for the library shape:**
+  - "Module" in the phases below means the matching package inside `:reader`.
+  - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
+  - Phase 10 (library list and import): the book list and file picker belong to the host app. The library exposes
+    what a host needs (recent books with progress, import a URI) on the public API, and the sample app uses it.
