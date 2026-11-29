@@ -20,6 +20,10 @@ android {
 kotlin {
     // Only the documented entry points (com.jskaleel.epub.EpubReader & co.) are public.
     explicitApi()
+    compilerOptions {
+        // Readium marks parts of the preferences and decorations API as experimental.
+        optIn.add("org.readium.r2.shared.ExperimentalReadiumApi")
+    }
 }
 
 dependencies {

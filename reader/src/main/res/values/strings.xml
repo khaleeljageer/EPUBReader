@@ -1,5 +1,13 @@
 <resources>
     <string name="epub_opening_book">Opening book…</string>
+    <string name="epub_close">Close</string>
+
+    <!-- Errors when opening a book -->
+    <string name="epub_error_title">Can’t open this book</string>
+    <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>
+    <string name="epub_error_access_denied">The app no longer has permission to read this file. Open it again from your files.</string>
+    <string name="epub_error_unsupported">This file isn’t an EPUB book. PDF support is coming later.</string>
+    <string name="epub_error_corrupted">This EPUB file is damaged or incomplete.</string>
 
     <!-- Reading themes -->
     <string name="epub_theme_paper">Paper</string>

@@ -232,6 +232,24 @@ Robolectric or instrumented test.
   into the host's `SingletonComponent`; the reader's DataStore is qualified so it can't clash with the host's.
   Schema additions to §7: `progression` on bookmark/highlight (reading-order sorting) and `text` on highlight (lists
   and "Notes & highlights" search). Tamil limits live in `ReaderSettings.effectiveFor(language)` / `Ranges`.
+- **Phase 3: done.** `com.jskaleel.epub.engine`: `BookOpener` (source → Readium asset → publication, EPUB-only,
+  errors mapped to `OpenBookError` instead of crashing, cover saved, book recorded), `BookSourceResolver` (assets
+  copied once to cache; content/file URIs), `OpenedBook` (TOC flattened to `TocEntry`), `ReaderSettingsMapper`,
+  navigator configuration (4 font-family declarations served from `assets/epub_reader/fonts`, page gutter pinned
+  to 20 px), `EpubNavigatorHost` (Readium fragment inside Compose; settings applied live via `submitPreferences`)
+  with a restore-safe `ReaderFragmentFactory`; `EpubReaderActivity` is now a `FragmentActivity`.
+  Unit conversions verified against Readium 3.4's bytecode and bundled ReadiumCSS (documented in the mapper):
+  font size = sp/18, letter spacing = 2 × sp / fontSizeSp (Readium halves it into rem; rem follows the font size),
+  margins = dp / 20. Publisher styles are switched off once line height, letter spacing or alignment differ from
+  the defaults, and always for Tamil.
+  **Found on device:** both sample Tamil EPUBs declare `en`. `LanguageDetector` now treats a book as Tamil (or
+  another Indic language) when its title/author/TOC text is mostly in that script, so Tamil typography and voices
+  apply. Verified on the phone: Tamil text in the chosen font with line height 1.8, justified, 24 dp margins; the
+  font override also wins over a Google-Docs export's inline span fonts (checked via computed styles).
+  Tests: mapper conversions, language detection, BookOpener with a real Tamil EPUB plus missing, garbage and
+  truncated files.
+  Open notes: justified Tamil without hyphenation leaves wide gaps on some lines (per spec; revisit with real
+  books); ReadiumCSS keeps publisher heading colours (check contrast in dark themes in Phase 11).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
