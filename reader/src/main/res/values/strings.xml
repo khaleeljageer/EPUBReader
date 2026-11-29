@@ -1,3 +1,35 @@
 <resources>
     <string name="epub_opening_book">Opening book…</string>
+
+    <!-- Reading themes -->
+    <string name="epub_theme_paper">Paper</string>
+    <string name="epub_theme_sepia">Sepia</string>
+    <string name="epub_theme_mint">Mint</string>
+    <string name="epub_theme_dusk">Dusk</string>
+    <string name="epub_theme_night">Night</string>
+    <string name="epub_cd_theme_background">%1$s background</string>
+    <!-- Letter shown inside each theme swatch, from the design. -->
+    <string name="epub_theme_swatch_sample" translatable="false">அ</string>
+
+    <!-- Fonts -->
+    <!-- Sample word shown in each font chip, from the design. -->
+    <string name="epub_font_sample" translatable="false">தமிழ்</string>
+
+    <!-- Highlight colours -->
+    <string name="epub_highlight_yellow">Yellow</string>
+    <string name="epub_highlight_green">Green</string>
+    <string name="epub_highlight_blue">Blue</string>
+    <string name="epub_highlight_pink">Pink</string>
+    <string name="epub_cd_highlight_color">%1$s highlight</string>
+
+    <!-- Alignment -->
+    <string name="epub_text_alignment">Text alignment</string>
+    <string name="epub_align_left">Align left</string>
+    <string name="epub_align_justify">Justify</string>
+    <string name="epub_align_center">Centre</string>
+    <string name="epub_align_right">Align right</string>
+
+    <!-- Stepper -->
+    <string name="epub_cd_decrease">Decrease %1$s</string>
+    <string name="epub_cd_increase">Increase %1$s</string>
 </resources>

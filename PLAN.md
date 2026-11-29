@@ -216,6 +216,14 @@ Robolectric or instrumented test.
   - Convention plugins in `build-logic/`: `epub.android.application`, `epub.android.library`,
     `epub.android.compose`, `epub.android.room`, `epub.hilt`.
   - ktlint only (`ktlintCheck`); detekt is left out for now because 1.23.x doesn't support Kotlin 2.4.
+- **Phase 1: done.** Design system in `com.jskaleel.epub.designsystem` + models in `com.jskaleel.epub.model`:
+  reading themes and `toColorScheme()`, highlight colours, Inter (bundled, OFL) + Hind Madurai typography tokens,
+  spacing/radius/size/motion tokens, `SettingStepper`/`SettingGroup` (hold-to-repeat, no float drift, TalkBack
+  descriptions and live region), `ThemeSwatch`, `FontChip`, `HighlightColorDot`, `IconSegmentedControl`,
+  `AccentPillButton`, `ReaderIconButton`/`ReaderIconToggleButton`, `SheetHandle`, and a catalog preview in all 5
+  themes. Tests: stepper maths, contrast ≥ 4.5:1 on page/sheet/chip in every theme, Robolectric stepper UI test.
+  Followed the canvas where it differs from CLAUDE.md: theme swatches show "அ", and alignment is an icon segmented
+  control styled like the canvas (48 dp touch targets) rather than Material's segmented buttons.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
