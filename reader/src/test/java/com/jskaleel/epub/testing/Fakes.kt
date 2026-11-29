@@ -82,3 +82,74 @@ internal class FakeSettingsRepository(initial: ReaderSettings = ReaderSettings.D
         tts.value = tts.value + (language to transform(tts.value[language] ?: TtsSettings.DEFAULT))
     }
 }
+
+/** A Readium locator as the engine stores it. */
+internal fun locationJson(
+    href: String = "ch1.xhtml",
+    progression: Double = 0.5,
+    totalProgression: Double = 0.3,
+    position: Int = 7,
+    highlight: String? = null,
+): BookLocation {
+    val text = if (highlight == null) "" else ""","text":{"highlight":"$highlight"}"""
+    val locations = """"progression":$progression,"totalProgression":$totalProgression,"position":$position"""
+    return BookLocation("""{"href":"$href","type":"application/xhtml+xml","locations":{$locations}$text}""")
+}
+
+internal class FakeHighlightRepository : com.jskaleel.epub.data.repository.HighlightRepository {
+    val items = MutableStateFlow<List<com.jskaleel.epub.model.Highlight>>(emptyList())
+    private var nextId = 1L
+
+    override fun observe(bookId: String) = items.map { list -> list.filter { it.bookId == bookId } }
+
+    override fun observeNotes(bookId: String) = items.map { list -> list.filter { it.bookId == bookId && it.hasNote } }
+
+    override suspend fun get(id: Long) = items.value.firstOrNull { it.id == id }
+
+    override suspend fun add(highlight: com.jskaleel.epub.model.Highlight): Long {
+        val id = nextId++
+        items.value = items.value + highlight.copy(id = id, note = highlight.note?.trim()?.ifEmpty { null })
+        return id
+    }
+
+    override suspend fun setColor(id: Long, color: com.jskaleel.epub.model.HighlightColor) {
+        items.value = items.value.map { if (it.id == id) it.copy(color = color) else it }
+    }
+
+    override suspend fun setNote(id: Long, note: String?) {
+        items.value = items.value.map { if (it.id == id) it.copy(note = note?.trim()?.ifEmpty { null }) else it }
+    }
+
+    override suspend fun delete(id: Long): com.jskaleel.epub.model.Highlight? {
+        val existing = get(id) ?: return null
+        items.value = items.value - existing
+        return existing
+    }
+
+    override suspend fun restore(highlight: com.jskaleel.epub.model.Highlight) {
+        items.value = items.value + highlight
+    }
+}
+
+internal class FakeBookmarkRepository : com.jskaleel.epub.data.repository.BookmarkRepository {
+    val items = MutableStateFlow<List<com.jskaleel.epub.model.Bookmark>>(emptyList())
+    private var nextId = 1L
+
+    override fun observe(bookId: String) = items.map { list -> list.filter { it.bookId == bookId } }
+
+    override suspend fun add(bookmark: com.jskaleel.epub.model.Bookmark): Long {
+        val id = nextId++
+        items.value = items.value + bookmark.copy(id = id)
+        return id
+    }
+
+    override suspend fun delete(id: Long): com.jskaleel.epub.model.Bookmark? {
+        val existing = items.value.firstOrNull { it.id == id } ?: return null
+        items.value = items.value - existing
+        return existing
+    }
+
+    override suspend fun restore(bookmark: com.jskaleel.epub.model.Bookmark) {
+        items.value = items.value + bookmark
+    }
+}

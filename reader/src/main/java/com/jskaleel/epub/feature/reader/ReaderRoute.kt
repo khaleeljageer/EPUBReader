@@ -1,5 +1,8 @@
 package com.jskaleel.epub.feature.reader
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,6 +30,13 @@ import com.jskaleel.epub.designsystem.theme.ReaderTheme
 import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
 import com.jskaleel.epub.feature.appearance.AppearanceSheet
+import com.jskaleel.epub.feature.notes.ActiveSelection
+import com.jskaleel.epub.feature.notes.AnnotationEffect
+import com.jskaleel.epub.feature.notes.AnnotationViewModel
+import com.jskaleel.epub.feature.notes.NoteEditorSheet
+import com.jskaleel.epub.feature.notes.SelectionBarOverlay
+import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.PageRect
 import com.jskaleel.epub.model.ReadingTheme
 import com.jskaleel.epub.session.OpenState
 import kotlinx.coroutines.launch
@@ -38,7 +48,10 @@ internal fun ReaderRoute(
     onOpenContents: () -> Unit,
     onOpenSearch: () -> Unit,
     onListen: () -> Unit,
+    onSearchText: (String) -> Unit,
+    onSpeakFrom: (BookLocation) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
+    annotations: AnnotationViewModel = hiltViewModel(),
 ) {
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     val openState by viewModel.openState.collectAsStateWithLifecycle()
@@ -77,6 +90,22 @@ internal fun ReaderRoute(
                 val animated = remember(context) { Motion.animationsEnabled(context) }
                 val initialLocation = remember(ready.book) { viewModel.initialLocation(ready.book) }
 
+                val highlights by annotations.highlights.collectAsStateWithLifecycle()
+                val activeSelection by annotations.active.collectAsStateWithLifecycle()
+                val noteEditor by annotations.noteEditor.collectAsStateWithLifecycle()
+                val accent = ReaderTheme.colors.accent
+
+                LaunchedEffect(navigator, highlights, readingTheme) {
+                    navigator?.showHighlights(highlights, readingTheme.isDark, accent)
+                }
+                LaunchedEffect(navigator) {
+                    val nav = navigator ?: return@LaunchedEffect
+                    annotations.effects.collect { effect ->
+                        when (effect) {
+                            AnnotationEffect.ClearSelection -> nav.clearSelection()
+                        }
+                    }
+                }
                 LaunchedEffect(navigator) {
                     val nav = navigator ?: return@LaunchedEffect
                     viewModel.commands.collect { command ->
@@ -103,6 +132,32 @@ internal fun ReaderRoute(
                         onListen = onListen,
                         onScrub = viewModel::scrubTo,
                     ),
+                    overlay = { pageOffset, minTop ->
+                        activeSelection?.let { active ->
+                            val rect = active.rect ?: return@let
+                            SelectionBarOverlay(
+                                anchor = rect.offsetBy(pageOffset.x.toFloat(), pageOffset.y.toFloat()),
+                                minTop = minTop,
+                                selectedColor = (active as? ActiveSelection.ExistingHighlight)?.highlight?.color,
+                                isExistingHighlight = active is ActiveSelection.ExistingHighlight,
+                                onColor = annotations::applyColor,
+                                onNote = annotations::openNoteEditor,
+                                onCopy = {
+                                    copyToClipboard(context, active.text)
+                                    annotations.dismiss()
+                                },
+                                onSpeak = {
+                                    onSpeakFrom(active.location)
+                                    annotations.dismiss()
+                                },
+                                onSearch = {
+                                    onSearchText(active.text)
+                                    annotations.dismiss()
+                                },
+                                onDelete = annotations::deleteHighlight,
+                            )
+                        }
+                    },
                 ) { modifier ->
                     EpubNavigatorHost(
                         book = ready.book,
@@ -111,17 +166,51 @@ internal fun ReaderRoute(
                         onNavigatorReady = { navigator = it },
                         onLocationChanged = viewModel::onLocationChanged,
                         onPageChanged = viewModel::onPageChanged,
-                        onTap = viewModel::onTap,
+                        onTap = { x, width ->
+                            // With the selection bar open, a tap on the page only closes it.
+                            if (annotations.active.value != null) annotations.dismiss() else viewModel.onTap(x, width)
+                        },
+                        onSelectionChanged = annotations::onSelectionChanged,
+                        onHighlightTapped = annotations::onHighlightTapped,
                         modifier = modifier,
                     )
                 }
                 if (showAppearance) {
                     AppearanceSheet(onDismiss = { showAppearance = false })
                 }
+                noteEditor?.let { editor ->
+                    NoteEditorSheet(
+                        state = editor,
+                        onChange = annotations::updateNote,
+                        onCancel = annotations::cancelNote,
+                        onSave = annotations::saveNote,
+                    )
+                }
             }
         }
     }
 }
+
+private val ActiveSelection.text: String
+    get() = when (this) {
+        is ActiveSelection.NewText -> selection.text
+        is ActiveSelection.ExistingHighlight -> highlight.text
+    }
+
+private val ActiveSelection.location: BookLocation
+    get() = when (this) {
+        is ActiveSelection.NewText -> selection.location
+        is ActiveSelection.ExistingHighlight -> highlight.location
+    }
+
+private fun PageRect.offsetBy(dx: Float, dy: Float) = PageRect(left + dx, top + dy, right + dx, bottom + dy)
+
+private fun copyToClipboard(context: Context, text: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(ClipData.newPlainText(text.take(CLIP_LABEL_LENGTH), text))
+}
+
+private const val CLIP_LABEL_LENGTH = 40
 
 /** Routes the volume keys to page turns while the setting is on. */
 @Composable

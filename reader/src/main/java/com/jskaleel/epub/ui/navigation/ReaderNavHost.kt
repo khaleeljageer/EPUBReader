@@ -24,6 +24,8 @@ internal fun ReaderNavHost(onClose: () -> Unit) {
                 onOpenContents = {},
                 onOpenSearch = {},
                 onListen = {},
+                onSearchText = {},
+                onSpeakFrom = {},
             )
         }
     }

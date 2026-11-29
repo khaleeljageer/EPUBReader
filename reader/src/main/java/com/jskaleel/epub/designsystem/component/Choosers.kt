@@ -148,24 +148,26 @@ internal fun HighlightColorDot(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     ringColor: Color = ReaderTheme.colors.accent,
+    targetSize: Dp = Sizes.touchTarget,
+    dotSize: Dp = Sizes.colorDot,
 ) {
     val description = stringResource(R.string.epub_cd_highlight_color, stringResource(color.labelRes))
     Box(
         modifier = modifier
-            .size(Sizes.touchTarget)
+            .size(targetSize)
             .selectable(
                 selected = selected,
                 onClick = onClick,
                 role = Role.RadioButton,
                 interactionSource = null,
-                indication = ripple(bounded = false, radius = Sizes.touchTarget / 2),
+                indication = ripple(bounded = false, radius = targetSize / 2),
             )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(Sizes.colorDot)
+                .size(dotSize)
                 .outerRing(selected, ringColor, Sizes.colorDotRing, Sizes.colorDotRing)
                 .clip(CircleShape)
                 .background(color.swatch),

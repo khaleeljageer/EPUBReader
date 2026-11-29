@@ -41,6 +41,11 @@ internal data class ReaderColors(
 
         /** The dark floating text-selection bar (CLAUDE.md §6.5) is the same in every theme. */
         val SelectionBar = Color(0xFF1F1F1F)
+        val SelectionBarDivider = Color(0xFF4A4A4A)
+        val OnSelectionBar = Color.White
+
+        /** Scrim behind the note editor sheet (38 % black). */
+        val NoteScrim = Color.Black.copy(alpha = 0.38f)
     }
 }
 

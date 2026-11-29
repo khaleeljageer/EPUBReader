@@ -17,14 +17,22 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.round
 import com.jskaleel.epub.designsystem.preview.ReadingThemePreviewProvider
 import com.jskaleel.epub.designsystem.theme.EpubTheme
 import com.jskaleel.epub.designsystem.theme.ReaderTheme
@@ -55,8 +63,10 @@ internal fun ReaderScreen(
     barsVisible: Boolean,
     actions: ReaderActions,
     modifier: Modifier = Modifier,
+    overlay: @Composable (pageOffset: IntOffset, minTop: Dp) -> Unit = { _, _ -> },
     page: @Composable (Modifier) -> Unit,
 ) {
+    var pageOffset by remember { mutableStateOf(IntOffset.Zero) }
     val density = LocalDensity.current
     val statusTop = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }
     val navBottom = with(density) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(this).toDp() }
@@ -69,7 +79,8 @@ internal fun ReaderScreen(
                 .align(Alignment.TopCenter)
                 .widthIn(max = Sizes.readingColumnMaxWidth)
                 .fillMaxSize()
-                .padding(top = pageTop, bottom = pageBottom),
+                .padding(top = pageTop, bottom = pageBottom)
+                .onGloballyPositioned { pageOffset = it.positionInParent().round() },
         )
         if (state.pageInChapter != null && state.pagesInChapter != null) {
             PageCounter(
@@ -106,6 +117,8 @@ internal fun ReaderScreen(
         ) {
             ReaderBottomBar(state = state, onScrub = actions.onScrub, onListen = actions.onListen)
         }
+        // Drawn last so the selection bar sits above the page and the reader bars.
+        overlay(pageOffset, statusTop + Spacing.s8)
     }
 }
 

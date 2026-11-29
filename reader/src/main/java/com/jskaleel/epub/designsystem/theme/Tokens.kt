@@ -86,6 +86,14 @@ internal object Sizes {
     val tocIndentPerLevel = 16.dp
     val searchFieldHeight = 44.dp
     val selectionBarHeight = 64.dp
+    val selectionDotTarget = 44.dp
+    val selectionDotWidth = 36.dp
+    val selectionBarMaxWidth = 480.dp
+    val selectionActionHeight = 52.dp
+    val selectionDividerHeight = 32.dp
+    val selectionPointerWidth = 18.dp
+    val selectionPointerHeight = 10.dp
+    val noteDot = 26.dp
     val playButton = 64.dp
     val voiceCardHeight = 52.dp
     val listenSheetHeight = 488.dp

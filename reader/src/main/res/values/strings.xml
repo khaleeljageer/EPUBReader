@@ -29,6 +29,27 @@
     <string name="epub_page_margins">Page margins</string>
     <string name="epub_alignment">Alignment</string>
 
+    <!-- Text selection bar -->
+    <string name="epub_selection_actions">Selected text actions</string>
+    <string name="epub_action_note">Note</string>
+    <string name="epub_action_edit_note">Edit note</string>
+    <string name="epub_action_copy">Copy</string>
+    <string name="epub_action_speak">Speak</string>
+    <string name="epub_action_search">Search</string>
+    <string name="epub_action_delete">Delete</string>
+
+    <!-- Note editor -->
+    <string name="epub_note_add_title">Add note</string>
+    <string name="epub_note_edit_title">Edit note</string>
+    <string name="epub_cancel">Cancel</string>
+    <string name="epub_save">Save</string>
+    <string name="epub_your_note">Your note</string>
+    <string name="epub_note_placeholder">Write your note…</string>
+    <string name="epub_highlight_colour">Highlight colour</string>
+    <string name="epub_also_bookmark">Also bookmark this page</string>
+    <string name="epub_quote_chapter_page">%1$s · Page %2$d</string>
+    <string name="epub_page_label">Page %1$d</string>
+
     <!-- Errors when opening a book -->
     <string name="epub_error_title">Can’t open this book</string>
     <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>

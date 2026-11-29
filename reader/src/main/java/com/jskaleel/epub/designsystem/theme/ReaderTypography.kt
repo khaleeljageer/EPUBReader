@@ -101,6 +101,13 @@ internal data class ReaderTypography(
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
     ),
+    /** Labels under the selection-bar icons. */
+    val actionLabel: TextStyle = TextStyle(
+        fontFamily = InterFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 10.sp,
+        lineHeight = 12.sp,
+    ),
     /** "CHAPTER 1", "VOLUME I". Callers pass upper-case text. */
     val overline: TextStyle = TextStyle(
         fontFamily = InterFamily,

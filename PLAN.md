@@ -276,6 +276,25 @@ Robolectric or instrumented test.
   `ReaderSession` is now an interface (`DefaultReaderSession` bound in `ActivityRetainedComponent`) so screen
   ViewModels can be tested with `FakeReaderSession`. Tests: AppearanceViewModel (immediate UI, debounced save,
   repeats collapse, Tamil limits, reset).
+- **Phase 6: done.** Selection, highlights and notes (`feature.notes`, `engine.decoration`):
+  - Readium's selection action mode is taken over with an empty menu, so no Android menu appears; the reader's own
+    dark selection bar (4 colour dots · Note · Copy · Speak · Search; + Delete and "Edit note" on a tapped
+    highlight) sits above the selection with a pointer, or below it when there's no room. Handles are tinted with the
+    accent (window theme `colorAccent`).
+  - Highlights and note markers are Readium decorations with our own templates: per-line fills in the exact §5.2
+    colours and a chat-bubble icon after the last line of a highlight that has a note.
+  - Note editor sheet (38 % scrim): quote box with chapter · page, note field, colour, "Also bookmark this page".
+  - Verified on device: select → highlight, tap highlight → recolour/edit note/delete, note marker, bookmark ribbon.
+  - Found on device and fixed: ReadiumCSS forces `background-color: transparent !important` on every element when a
+    custom page colour is set (fills now use inline `!important`); EPUB pages are XHTML, so inline SVG needs its
+    namespace; Readium's CSS `Color.Hex` rejects alpha (crash), so the selection colour stays ReadiumCSS's default
+    light blue instead of the spec's translucent accent.
+  - Selection bar sizing: 4 dots + 5 actions don't fit 360–384 dp phones at 48 dp, so the bar spans the page (as in
+    the design), dots are 36 dp wide × 44 dp tall (the design's size) and actions share the rest, with labels that
+    shrink to 7 sp when tight.
+  - Speak (Phase 9) and Search (Phase 8) in the bar call `onSpeakFrom` / `onSearchText`, wired in those phases.
+  Tests: AnnotationViewModel (highlight, recolour, delete, note + bookmark, cancel, selection clearing), bar
+  placement, decoration mapping and CSS colours.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

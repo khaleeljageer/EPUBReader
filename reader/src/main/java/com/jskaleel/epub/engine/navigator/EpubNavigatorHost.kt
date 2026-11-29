@@ -3,7 +3,12 @@ package com.jskaleel.epub.engine.navigator
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Bundle
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -25,10 +30,18 @@ import androidx.fragment.app.FragmentManager
 import com.jskaleel.epub.engine.OpenedBook
 import com.jskaleel.epub.engine.ReadableBook
 import com.jskaleel.epub.engine.ReaderSettingsMapper
+import com.jskaleel.epub.engine.decoration.ReaderDecorations
 import com.jskaleel.epub.engine.toBookLocation
 import com.jskaleel.epub.engine.toLocator
 import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.PageRect
 import com.jskaleel.epub.model.ReaderSettings
+import com.jskaleel.epub.model.TextSelection
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.debounce
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
@@ -45,6 +58,8 @@ internal const val NAVIGATOR_TAG = "epub_reader_navigator"
  *
  * @param onTap a tap on the page that Readium didn't consume (e.g. not a link), with x and the page width in px.
  * @param onPageChanged page index (0-based) and page count inside the current resource.
+ * @param onSelectionChanged the user selected text (null when the selection is cleared).
+ * @param onHighlightTapped the user tapped a highlight or its note marker.
  */
 @Composable
 internal fun EpubNavigatorHost(
@@ -55,6 +70,8 @@ internal fun EpubNavigatorHost(
     onLocationChanged: (location: BookLocation, progression: Double) -> Unit,
     onPageChanged: (pageIndex: Int, pageCount: Int) -> Unit,
     onTap: (x: Float, width: Float) -> Unit,
+    onSelectionChanged: (TextSelection?) -> Unit,
+    onHighlightTapped: (highlightId: Long, rect: PageRect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val openedBook = book as OpenedBook
@@ -67,6 +84,12 @@ internal fun EpubNavigatorHost(
     val currentOnLocationChanged by rememberUpdatedState(onLocationChanged)
     val currentOnPageChanged by rememberUpdatedState(onPageChanged)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
+    val currentOnHighlightTapped by rememberUpdatedState(onHighlightTapped)
+    // Selection changes (start, handle drags) are coalesced before asking Readium for the selection.
+    val selectionChanges = remember {
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    }
     val language = book.book.language
     val preferences = remember(settings, language) { ReaderSettingsMapper.toEpubPreferences(settings, language) }
     val latestPreferences by rememberUpdatedState(preferences)
@@ -84,12 +107,16 @@ internal fun EpubNavigatorHost(
                 currentOnPageChanged(pageIndex, totalPages)
             }
         }
+        val selectionCallback = SelectionCallback(
+            onChanged = { selectionChanges.tryEmit(Unit) },
+            onCleared = { currentOnSelectionChanged(null) },
+        )
         factory.delegate = openedBook.navigatorFactory.createFragmentFactory(
             initialLocator = initialLocation?.toLocator(),
             initialPreferences = latestPreferences,
             listener = ExternalLinkOpener(context),
             paginationListener = paginationListener,
-            configuration = navigatorConfiguration(),
+            configuration = navigatorConfiguration(selectionCallback),
         )
         val callbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
             override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
@@ -132,6 +159,62 @@ internal fun EpubNavigatorHost(
 
     LaunchedEffect(navigator, preferences) {
         navigator?.submitPreferences(preferences)
+    }
+
+    @OptIn(FlowPreview::class)
+    LaunchedEffect(navigator) {
+        val fragment = navigator ?: return@LaunchedEffect
+        selectionChanges.debounce(SELECTION_DEBOUNCE_MILLIS).collect {
+            val selection = fragment.currentSelection() ?: return@collect
+            currentOnSelectionChanged(
+                TextSelection(
+                    location = selection.locator.toBookLocation(),
+                    text = selection.locator.text.highlight.orEmpty(),
+                    rect = selection.rect?.toPageRect(),
+                ),
+            )
+        }
+    }
+
+    DisposableEffect(navigator) {
+        val fragment = navigator
+        val listener = object : DecorableNavigator.Listener {
+            override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                val id = ReaderDecorations.highlightIdOf(event.decoration.id) ?: return false
+                currentOnHighlightTapped(id, event.rect?.toPageRect())
+                return true
+            }
+        }
+        fragment?.addDecorationListener(ReaderDecorations.HIGHLIGHTS_GROUP, listener)
+        onDispose { fragment?.removeDecorationListener(listener) }
+    }
+}
+
+private const val SELECTION_DEBOUNCE_MILLIS = 80L
+
+private fun RectF.toPageRect() = PageRect(left, top, right, bottom)
+
+/**
+ * Takes over the WebView's selection action mode with an empty menu, so Android shows no menu of its own and the
+ * reader's selection bar is used instead. Handle drags arrive as content-rect requests.
+ */
+private class SelectionCallback(private val onChanged: () -> Unit, private val onCleared: () -> Unit) :
+    ActionMode.Callback2() {
+    override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        menu.clear()
+        onChanged()
+        return true
+    }
+
+    override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+    override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
+
+    override fun onDestroyActionMode(mode: ActionMode) = onCleared()
+
+    override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+        super.onGetContentRect(mode, view, outRect)
+        onChanged()
     }
 }
 

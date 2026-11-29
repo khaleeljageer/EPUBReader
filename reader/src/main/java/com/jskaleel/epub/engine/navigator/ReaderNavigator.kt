@@ -1,7 +1,10 @@
 package com.jskaleel.epub.engine.navigator
 
+import androidx.compose.ui.graphics.Color
+import com.jskaleel.epub.engine.decoration.ReaderDecorations
 import com.jskaleel.epub.engine.toLocator
 import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.Highlight
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 
 /** What screens may do with the visible book, without touching Readium types. */
@@ -14,6 +17,11 @@ internal interface ReaderNavigator {
 
     /** Start of the text visible on the current page, for bookmark excerpts. */
     suspend fun visibleText(): String?
+
+    /** Draws [highlights] (and note markers) on the pages. */
+    suspend fun showHighlights(highlights: List<Highlight>, isDarkTheme: Boolean, accent: Color)
+
+    fun clearSelection()
 }
 
 internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) : ReaderNavigator {
@@ -35,6 +43,15 @@ internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) 
             .take(EXCERPT_LENGTH)
             .takeIf { it.isNotEmpty() }
     }
+
+    override suspend fun showHighlights(highlights: List<Highlight>, isDarkTheme: Boolean, accent: Color) {
+        fragment.applyDecorations(
+            ReaderDecorations.decorationsFor(highlights, isDarkTheme, accent),
+            ReaderDecorations.HIGHLIGHTS_GROUP,
+        )
+    }
+
+    override fun clearSelection() = fragment.clearSelection()
 
     private companion object {
         const val EXCERPT_LENGTH = 220
