@@ -133,16 +133,43 @@ internal class ReaderViewModel @Inject constructor(
         }
     }
 
+    /** The search hit to mark on the page (cleared once the reader leaves its page). */
+    val searchHit: StateFlow<BookLocation?> = session.searchHit
+
+    /** Set once the reader has shown the page of the current search hit. */
+    private var searchHitVisited = false
+
     /** Where to open: the saved position on first open. */
     fun initialLocation(book: ReadableBook): BookLocation? = position.value.location ?: book.book.lastLocation
 
     fun onLocationChanged(location: BookLocation, progression: Double) {
         position.update { it.copy(location = location, info = location.info(), progression = progression) }
         session.onLocationChanged(location)
+        updateSearchHit()
     }
 
     fun onPageChanged(pageIndex: Int, pageCount: Int) {
         position.update { it.copy(pageInResource = pageIndex + 1, pagesInResource = pageCount) }
+        updateSearchHit()
+    }
+
+    /** Clears the search mark when the reader leaves the page it was shown on (CLAUDE.md §6.4). */
+    private fun updateSearchHit() {
+        val hit = session.searchHit.value?.info()
+        if (hit == null) {
+            searchHitVisited = false
+            return
+        }
+        val current = position.value.info ?: return
+        val onHitPage = PageMatcher.isOnPage(hit, current, position.value.pagesInResource)
+        when {
+            onHitPage -> searchHitVisited = true
+
+            searchHitVisited -> {
+                searchHitVisited = false
+                session.clearSearchHit()
+            }
+        }
     }
 
     fun onTap(x: Float, width: Float) {

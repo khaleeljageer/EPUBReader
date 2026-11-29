@@ -26,4 +26,10 @@ internal interface ReadableBook {
 
     /** The start of book page [page] (1-based), for "Go to page…". */
     suspend fun locationOfPage(page: Int): BookLocation?
+
+    /**
+     * Starts a case-insensitive search for [query] (already NFC-normalised). Returns null when the book can't be
+     * searched. Diacritics are ignored except in Tamil, where vowel signs are letters (CLAUDE.md §6.4, §11).
+     */
+    suspend fun search(query: String, wholeWord: Boolean): BookSearch?
 }

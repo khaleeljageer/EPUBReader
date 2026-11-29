@@ -49,6 +49,20 @@ internal class FakeReadableBook(
 
     /** Page numbers the fake reports for given locations. */
     val pages = mutableMapOf<BookLocation, Int>()
+
+    /** Hits the fake search returns, one list per call to next(). */
+    var searchPages: List<List<com.jskaleel.epub.engine.SearchHit>> = emptyList()
+    val searchQueries = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun search(query: String, wholeWord: Boolean): com.jskaleel.epub.engine.BookSearch {
+        searchQueries += query to wholeWord
+        val remaining = ArrayDeque(searchPages)
+        return object : com.jskaleel.epub.engine.BookSearch {
+            override suspend fun next() = remaining.removeFirstOrNull()
+
+            override fun close() = Unit
+        }
+    }
 }
 
 internal class FakeReaderSession(book: ReadableBook? = FakeReadableBook()) : ReaderSession {
@@ -65,6 +79,17 @@ internal class FakeReaderSession(book: ReadableBook? = FakeReadableBook()) : Rea
 
     override fun requestLocation(location: BookLocation) {
         requests.trySend(location)
+    }
+
+    override val searchHit = MutableStateFlow<BookLocation?>(null)
+
+    override fun showSearchHit(location: BookLocation) {
+        searchHit.value = location
+        requestLocation(location)
+    }
+
+    override fun clearSearchHit() {
+        searchHit.value = null
     }
 }
 

@@ -2,6 +2,7 @@ package com.jskaleel.epub.engine
 
 import com.jskaleel.epub.model.Book
 import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.ReaderSettings
 import com.jskaleel.epub.model.TocEntry
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,6 +13,8 @@ import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.ReadingProgression
 import org.readium.r2.shared.publication.services.locateProgression
 import org.readium.r2.shared.publication.services.positions
+import org.readium.r2.shared.publication.services.search.SearchService
+import org.readium.r2.shared.publication.services.search.search
 
 /**
  * A book that is open in the engine. Owns the Readium [publication]; call [close] when the reader goes away.
@@ -67,6 +70,16 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
     }
 
     override suspend fun locationOfPage(page: Int): BookLocation? = allPositions().getOrNull(page - 1)?.toBookLocation()
+
+    override suspend fun search(query: String, wholeWord: Boolean): BookSearch? {
+        val options = SearchService.Options(
+            caseSensitive = false,
+            diacriticSensitive = ReaderSettings.isTamil(book.language),
+            wholeWord = wholeWord,
+            language = book.language,
+        )
+        return publication.search(query, options)?.let(::ReadiumBookSearch)
+    }
 
     override suspend fun locationAt(progression: Double): BookLocation? =
         publication.locateProgression(progression.coerceIn(0.0, 1.0))?.toBookLocation()

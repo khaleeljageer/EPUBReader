@@ -78,6 +78,23 @@
         <item quantity="other">%1$d chapters</item>
     </plurals>
 
+    <!-- Search -->
+    <string name="epub_cd_back_to_book">Back to book</string>
+    <string name="epub_search_hint">Search in this book</string>
+    <string name="epub_cd_clear_search">Clear search</string>
+    <string name="epub_scope_book">Whole book</string>
+    <string name="epub_scope_chapter">This chapter</string>
+    <string name="epub_scope_annotations">Notes &amp; highlights</string>
+    <string name="epub_whole_word">Match whole word</string>
+    <string name="epub_searching">Searching…</string>
+    <string name="epub_no_results">No results</string>
+    <string name="epub_results_summary">%1$s in %2$s</string>
+    <string name="epub_recent_searches">Recent searches</string>
+    <plurals name="epub_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+
     <!-- Errors when opening a book -->
     <string name="epub_error_title">Can’t open this book</string>
     <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>

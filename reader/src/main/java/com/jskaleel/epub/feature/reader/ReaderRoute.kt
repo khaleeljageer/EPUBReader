@@ -42,6 +42,7 @@ import com.jskaleel.epub.feature.notes.AnnotationEffect
 import com.jskaleel.epub.feature.notes.AnnotationViewModel
 import com.jskaleel.epub.feature.notes.NoteEditorSheet
 import com.jskaleel.epub.feature.notes.SelectionBarOverlay
+import com.jskaleel.epub.feature.search.SearchRoute
 import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.PageRect
 import com.jskaleel.epub.model.ReadingTheme
@@ -52,9 +53,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ReaderRoute(
     onClose: () -> Unit,
-    onOpenSearch: () -> Unit,
     onListen: () -> Unit,
-    onSearchText: (String) -> Unit,
     onSpeakFrom: (BookLocation) -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
     annotations: AnnotationViewModel = hiltViewModel(),
@@ -62,6 +61,7 @@ internal fun ReaderRoute(
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     // Contents (and later Search and Listen) are layers over the Reader, so the book stays loaded behind them.
     var layer by rememberSaveable { mutableStateOf(ReaderLayer.NONE) }
+    var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(enabled = layer != ReaderLayer.NONE) { layer = ReaderLayer.NONE }
     val openState by viewModel.openState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -104,8 +104,12 @@ internal fun ReaderRoute(
                 val noteEditor by annotations.noteEditor.collectAsStateWithLifecycle()
                 val accent = ReaderTheme.colors.accent
 
+                val searchHit by viewModel.searchHit.collectAsStateWithLifecycle()
                 LaunchedEffect(navigator, highlights, readingTheme) {
                     navigator?.showHighlights(highlights, readingTheme.isDark, accent)
+                }
+                LaunchedEffect(navigator, searchHit) {
+                    navigator?.showSearchHit(searchHit)
                 }
                 LaunchedEffect(navigator) {
                     val nav = navigator ?: return@LaunchedEffect
@@ -133,7 +137,10 @@ internal fun ReaderRoute(
                     actions = ReaderActions(
                         onBack = onClose,
                         onOpenContents = { layer = ReaderLayer.CONTENTS },
-                        onOpenSearch = onOpenSearch,
+                        onOpenSearch = {
+                            searchQuery = null
+                            layer = ReaderLayer.SEARCH
+                        },
                         onToggleBookmark = {
                             scope.launch { viewModel.toggleBookmark(navigator?.visibleText()) }
                         },
@@ -160,7 +167,8 @@ internal fun ReaderRoute(
                                     annotations.dismiss()
                                 },
                                 onSearch = {
-                                    onSearchText(active.text)
+                                    searchQuery = active.text.trim()
+                                    layer = ReaderLayer.SEARCH
                                     annotations.dismiss()
                                 },
                                 onDelete = annotations::deleteHighlight,
@@ -194,6 +202,13 @@ internal fun ReaderRoute(
                 ) {
                     ContentsRoute(onClose = { layer = ReaderLayer.NONE })
                 }
+                AnimatedVisibility(
+                    visible = layer == ReaderLayer.SEARCH,
+                    enter = slideInHorizontally { it } + fadeIn(),
+                    exit = slideOutHorizontally { it } + fadeOut(),
+                ) {
+                    SearchRoute(initialQuery = searchQuery, onClose = { layer = ReaderLayer.NONE })
+                }
                 noteEditor?.let { editor ->
                     NoteEditorSheet(
                         state = editor,
@@ -208,7 +223,7 @@ internal fun ReaderRoute(
 }
 
 /** Full-screen layers drawn over the Reader. */
-internal enum class ReaderLayer { NONE, CONTENTS }
+internal enum class ReaderLayer { NONE, CONTENTS, SEARCH }
 
 private val ActiveSelection.text: String
     get() = when (this) {

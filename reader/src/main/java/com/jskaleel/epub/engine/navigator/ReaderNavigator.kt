@@ -22,6 +22,9 @@ internal interface ReaderNavigator {
     suspend fun showHighlights(highlights: List<Highlight>, isDarkTheme: Boolean, accent: Color)
 
     fun clearSelection()
+
+    /** Marks a search hit on the page; null clears it. */
+    suspend fun showSearchHit(location: BookLocation?)
 }
 
 internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) : ReaderNavigator {
@@ -52,6 +55,10 @@ internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) 
     }
 
     override fun clearSelection() = fragment.clearSelection()
+
+    override suspend fun showSearchHit(location: BookLocation?) {
+        fragment.applyDecorations(ReaderDecorations.searchHitDecoration(location), ReaderDecorations.SEARCH_GROUP)
+    }
 
     private companion object {
         const val EXCERPT_LENGTH = 220

@@ -311,6 +311,19 @@ Robolectric or instrumented test.
   Found on device and fixed: a saved swipe-to-dismiss state made an undone bookmark delete itself again.
   Tests: ContentsViewModel (TOC pages/headers, notes & colour filter, delete + undo, go to page, edit note),
   NotesExporter.
+- **Phase 8: done.** Search (`feature.search`, `engine.BookSearch`): back + rounded field (keyboard up on open,
+  clear button), scope chips (Whole book / This chapter / Notes & highlights) and a "Match whole word" toggle,
+  "N results in M chapters", results grouped under chapter headings with the term marked (yellow 0.55, semibold)
+  and "Page n", recent searches (last 10) when the field is empty. Readium's `StringSearchService` is paged lazily
+  (30 results, more as the list nears its end), debounced 300 ms and cancelled when the query changes. "Notes &
+  highlights" searches Room (quotes and note text). Queries are NFC-normalised; case is ignored; diacritics are
+  ignored except in Tamil, where vowel signs are letters ("கல்" must not match "கால்"). Tapping a result jumps there
+  and marks the hit with a temporary "search" decoration that clears once the reader leaves that page. The
+  selection bar's Search opens Search with the selected text. Search is a layer over the Reader like Contents.
+  Verified on device with a Tamil word from the selection bar: result, jump, mark, mark cleared after leaving.
+  Found on device and fixed: the search field's initial empty text overwrote a query passed in from the selection
+  bar. Tests: TextMatcher (case, diacritics, Tamil vowel signs, NFC, whole word), SearchViewModel (debounce + NFC,
+  lazy paging, chapter scope, notes & highlights scope, opening a result).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

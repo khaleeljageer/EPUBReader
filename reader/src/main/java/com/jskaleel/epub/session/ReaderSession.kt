@@ -48,6 +48,14 @@ internal interface ReaderSession {
     fun onLocationChanged(location: BookLocation)
 
     fun requestLocation(location: BookLocation)
+
+    /** The search hit the reader is showing, until the reader leaves its page. */
+    val searchHit: StateFlow<BookLocation?>
+
+    /** Goes to a search result and marks it on the page. */
+    fun showSearchHit(location: BookLocation)
+
+    fun clearSearchHit()
 }
 
 @ActivityRetainedScoped
@@ -92,5 +100,17 @@ internal class DefaultReaderSession @Inject constructor(
 
     override fun requestLocation(location: BookLocation) {
         navigationRequests.trySend(location)
+    }
+
+    private val _searchHit = MutableStateFlow<BookLocation?>(null)
+    override val searchHit: StateFlow<BookLocation?> = _searchHit.asStateFlow()
+
+    override fun showSearchHit(location: BookLocation) {
+        _searchHit.value = location
+        requestLocation(location)
+    }
+
+    override fun clearSearchHit() {
+        _searchHit.value = null
     }
 }

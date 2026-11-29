@@ -1,8 +1,10 @@
 package com.jskaleel.epub.engine.decoration
 
 import androidx.compose.ui.graphics.Color
+import com.jskaleel.epub.designsystem.theme.SearchHitFill
 import com.jskaleel.epub.designsystem.theme.fill
 import com.jskaleel.epub.engine.toLocator
+import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.Highlight
 import kotlin.math.roundToInt
 import kotlinx.parcelize.Parcelize
@@ -14,12 +16,17 @@ import org.readium.r2.navigator.html.HtmlDecorationTemplates
 @Parcelize
 internal data class HighlightFillStyle(val cssColor: String) : Decoration.Style
 
+/** The search hit the reader jumped to (yellow at 0.55, CLAUDE.md §5.2). */
+@Parcelize
+internal data class SearchHitStyle(val cssColor: String) : Decoration.Style
+
 /** Small chat-bubble icon drawn right after a highlight that has a note (CLAUDE.md §6.6). */
 @Parcelize
 internal data class NoteMarkerStyle(val cssColor: String) : Decoration.Style
 
 internal object ReaderDecorations {
     const val HIGHLIGHTS_GROUP = "highlights"
+    const val SEARCH_GROUP = "search"
 
     private const val HIGHLIGHT_PREFIX = "hl-"
     private const val NOTE_PREFIX = "note-"
@@ -28,6 +35,18 @@ internal object ReaderDecorations {
     private const val NOTE_ICON_PATH = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
 
     fun registerTemplates(templates: HtmlDecorationTemplates) {
+        templates.set(
+            SearchHitStyle::class,
+            HtmlDecorationTemplate(
+                layout = HtmlDecorationTemplate.Layout.BOXES,
+                width = HtmlDecorationTemplate.Width.WRAP,
+                element = { decoration ->
+                    val style = decoration.style as SearchHitStyle
+                    """<div class="epub-reader-search" style="background-color: ${style.cssColor} !important"></div>"""
+                },
+                stylesheet = ".epub-reader-search { border-radius: 2px; }",
+            ),
+        )
         templates.set(
             HighlightFillStyle::class,
             HtmlDecorationTemplate(
@@ -83,6 +102,13 @@ internal object ReaderDecorations {
                 }
             }
         }
+
+    fun searchHitDecoration(location: BookLocation?): List<Decoration> {
+        val locator = location?.toLocator() ?: return emptyList()
+        return listOf(Decoration(SEARCH_HIT_ID, locator, SearchHitStyle(SearchHitFill.toCss())))
+    }
+
+    private const val SEARCH_HIT_ID = "search-hit"
 
     /** The highlight a tapped decoration belongs to (its fill or its note marker). */
     fun highlightIdOf(decorationId: String): Long? =
