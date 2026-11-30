@@ -1,7 +1,9 @@
 package com.jskaleel.epub.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.compose.setContent
@@ -47,6 +49,21 @@ internal class EpubReaderActivity :
         }
     }
 
+    /**
+     * Media keys (headset buttons, Bluetooth controls) go to the read-aloud media session. Without this the book's
+     * WebView takes them while the reader is on screen, so a headset button couldn't pause reading aloud.
+     * Lint's RestrictedApi hit is a false positive: androidx.core's ComponentActivity marks its override restricted,
+     * but Activity.dispatchKeyEvent is public API; onKeyDown would be too late (the WebView consumes the key first).
+     */
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode in MEDIA_KEYS) {
+            getSystemService(AudioManager::class.java)?.dispatchMediaKeyEvent(event)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         val forward = when (keyCode) {
             KeyEvent.KEYCODE_VOLUME_DOWN -> true
@@ -64,6 +81,19 @@ internal class EpubReaderActivity :
     }
 
     companion object {
+        /** The keys a media session handles (KeyEvent.isMediaSessionKey needs API 29+). */
+        private val MEDIA_KEYS = setOf(
+            KeyEvent.KEYCODE_MEDIA_PLAY,
+            KeyEvent.KEYCODE_MEDIA_PAUSE,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            KeyEvent.KEYCODE_MEDIA_STOP,
+            KeyEvent.KEYCODE_MEDIA_NEXT,
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS,
+            KeyEvent.KEYCODE_MEDIA_REWIND,
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+        )
+
         const val EXTRA_CONFIG = "com.jskaleel.epub.extra.CONFIG"
 
         fun createIntent(context: Context, config: EpubReaderConfig): Intent =
