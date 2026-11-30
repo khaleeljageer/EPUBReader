@@ -50,14 +50,14 @@ class ReaderSettingsMapperTest {
     fun `theme colours, font and alignment are passed through`() {
         val settings = ReaderSettings(
             theme = ReadingTheme.SEPIA,
-            font = BookFont.MUKTA_MALAR,
+            font = BookFont.TIRO_TAMIL,
             align = ReaderTextAlign.CENTER,
         )
         val prefs = ReaderSettingsMapper.toEpubPreferences(settings, language = "en")
         assertEquals(Color(ReadingTheme.SEPIA.colors.page.toArgb()), prefs.backgroundColor)
         assertEquals(Color(ReadingTheme.SEPIA.colors.text.toArgb()), prefs.textColor)
         assertEquals(Theme.LIGHT, prefs.theme)
-        assertEquals(FontFamily("Mukta Malar"), prefs.fontFamily)
+        assertEquals(FontFamily("Tiro Tamil"), prefs.fontFamily)
         assertEquals(TextAlign.CENTER, prefs.textAlign)
         assertEquals(ColumnCount.ONE, prefs.columnCount)
         assertEquals(false, prefs.scroll)

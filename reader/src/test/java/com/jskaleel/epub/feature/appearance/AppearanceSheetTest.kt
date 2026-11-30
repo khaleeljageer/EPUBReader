@@ -67,9 +67,9 @@ class AppearanceSheetTest {
     fun choosingAFontSelectsIt() {
         setContent()
         compose.onNodeWithContentDescription("Hind Madurai").assertIsSelected()
-        compose.onNodeWithContentDescription("Mukta Malar").performScrollTo().performClick()
-        assertEquals(BookFont.MUKTA_MALAR, settings.font)
-        compose.onNodeWithContentDescription("Mukta Malar").assertIsSelected()
+        compose.onNodeWithContentDescription("Tiro Tamil").performScrollTo().performClick()
+        assertEquals(BookFont.TIRO_TAMIL, settings.font)
+        compose.onNodeWithContentDescription("Tiro Tamil").assertIsSelected()
         compose.onNodeWithContentDescription("Hind Madurai").assertIsNotSelected()
     }
 

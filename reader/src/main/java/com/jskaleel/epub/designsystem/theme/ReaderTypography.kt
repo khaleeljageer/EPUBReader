@@ -24,10 +24,12 @@ internal val HindMaduraiFamily = FontFamily(Font(R.font.epub_hind_madurai, FontW
 /** Compose font for each book font, used by the font chips. */
 internal val BookFont.fontFamily: FontFamily
     get() = when (this) {
-        BookFont.ARIMA_MADURAI -> FontFamily(Font(R.font.epub_arima_madurai))
         BookFont.HIND_MADURAI -> HindMaduraiFamily
-        BookFont.LOHIT_TAMIL -> FontFamily(Font(R.font.epub_lohit_tamil))
+        BookFont.KORKAI -> FontFamily(Font(R.font.epub_korkai))
         BookFont.MUKTA_MALAR -> FontFamily(Font(R.font.epub_mukta_malar))
+        BookFont.NOTO_SANS_TAMIL -> FontFamily(Font(R.font.epub_noto_sans_tamil))
+        BookFont.NOTO_SERIF_TAMIL -> FontFamily(Font(R.font.epub_noto_serif_tamil))
+        BookFont.TIRO_TAMIL -> FontFamily(Font(R.font.epub_tiro_tamil))
     }
 
 private const val TABULAR_FIGURES = "tnum"

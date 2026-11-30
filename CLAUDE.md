@@ -129,16 +129,18 @@ Search hits use yellow at `0.55` alpha with semibold text.
 ### 5.3 Typography
 
 - **UI font:** Inter (400/500/600). Bundle it as a downloadable font or in `res/font`.
-- **Book fonts (feature 8) — use ONLY these four, no others:**
+- **Book fonts (feature 8) — use ONLY these six, no others:**
 
 | Picker label | File (bundle as-is) | Notes |
 |--------------|---------------------|-------|
-| Arima Madurai | `arima_madurai.ttf` | Display-leaning; good for headings |
 | **Hind Madurai** (default) | `hind_madurai.ttf` | Default reading font |
-| Lohit Tamil | `lohit_tamil.ttf` | |
+| Korkai | `korkai.ttf` | |
 | Mukta Malar | `mukta_malar.ttf` | |
+| Noto Sans Tamil | `noto_sans_tamil.ttf` | |
+| Noto Serif Tamil | `noto_serif_tamil.ttf` | |
+| Tiro Tamil | `tiro_tamil.ttf` | |
 
-  Put the four files in `reader/src/main/assets/epub_reader/fonts/` (for Readium, which renders the book in a WebView and needs them as served assets) **and** in `reader/src/main/res/font/` as `epub_*.ttf` (for the Compose font chips). Register them with Readium as font-family declarations. Each chip in the picker shows the sample word "தமிழ்" in its own font plus the font name. Check that each file's licence allows bundling (OFL / GPL-with-font-exception) and keep the licence texts in `assets/epub_reader/licenses/`.
+  Put the six files in `reader/src/main/assets/epub_reader/fonts/` (for Readium, which renders the book in a WebView and needs them as served assets) **and** in `reader/src/main/res/font/` as `epub_*.ttf` (for the Compose font chips). Register them with Readium as font-family declarations. Each chip in the picker shows the sample word "தமிழ்" in its own font plus the font name. Check that each file's licence allows bundling (OFL / GPL-with-font-exception) and keep the licence texts in `assets/epub_reader/licenses/`.
 - **UI font for Tamil strings:** Hind Madurai (Inter stays for Latin text and numbers).
 
 | Token | Size / line height | Weight | Use |
@@ -197,7 +199,7 @@ Controls, in this order:
 | Control | Type | Range / options | Default |
 |---------|------|-----------------|---------|
 | Background | 5 circular swatches (44 dp) labelled underneath, each showing "Aa" in that theme's colours; the selected one has an accent ring | Paper, Sepia, Mint, Dusk, Night | Paper |
-| Font | Horizontal row of chips (≥96 × 68 dp), "தமிழ்" in the font + name; selected = accent border + tint | The 4 fonts in 5.3 | Hind Madurai |
+| Font | Horizontal row of chips (≥96 × 68 dp), "தமிழ்" in the font + name; selected = accent border + tint | The 6 fonts in 5.3 | Hind Madurai |
 | Font size | Stepper: label · − · value · + | 14–28 sp, step 1 | 18 |
 | Line spacing | Stepper (value with 1 decimal) | 1.2–2.2, step 0.1 | 1.8 |
 | Letter spacing | Stepper (value with 1 decimal) | −0.5 to 2.0 sp, step 0.1 | 0 |
@@ -359,7 +361,7 @@ A simple grid/list of imported books (cover, title, author, progress bar), sorte
 
 ## 11. Tamil and Indian-language support
 
-- Fonts: only the four Tamil fonts in 5.3 (Arima Madurai, Hind Madurai, Lohit Tamil, Mukta Malar). The default is Hind Madurai.
+- Fonts: only the six Tamil fonts in 5.3 (Hind Madurai, Korkai, Mukta Malar, Noto Sans Tamil, Noto Serif Tamil, Tiro Tamil). The default is Hind Madurai.
 - Tamil script needs more vertical room: when the book language is `ta`, the default line height is **1.8** (minimum 1.6) and letter spacing defaults to 0. Don't apply negative letter spacing to Tamil; it breaks conjuncts.
 - TTS: use `ta-IN` voices when the book language is Tamil. Google's speech engine provides Tamil voices, but they may need downloading; show the "Install voice data" path from 6.7.
 - Search: normalise both query and text to NFC before matching.

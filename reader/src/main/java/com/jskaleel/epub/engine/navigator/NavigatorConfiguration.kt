@@ -11,7 +11,7 @@ import org.readium.r2.navigator.epub.css.Length
 import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.preferences.FontFamily
 
-/** Library assets the book's WebView may load: the four book fonts. */
+/** Library assets the book's WebView may load: the book fonts. */
 private const val SERVED_FONTS = "epub_reader/fonts/.*"
 
 /**
