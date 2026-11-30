@@ -10,6 +10,8 @@ import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -21,7 +23,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -39,8 +43,15 @@ import com.jskaleel.epub.model.ReaderSettings
 import com.jskaleel.epub.model.TextSelection
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
@@ -96,8 +107,11 @@ internal fun EpubNavigatorHost(
     val preferences = remember(settings, language) { ReaderSettingsMapper.toEpubPreferences(settings, language) }
     val latestPreferences by rememberUpdatedState(preferences)
 
+    // Size of the page area; it changes when the tablet Contents panel opens beside it or in multi-window.
+    val viewSizes = remember { MutableStateFlow(IntSize.Zero) }
+
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { viewSizes.value = it },
         factory = { viewContext -> FragmentContainerView(viewContext).apply { id = containerId } },
         update = { view ->
             view.importantForAccessibility = if (hiddenFromAccessibility) {
@@ -166,6 +180,30 @@ internal fun EpubNavigatorHost(
         }
     }
 
+    // Readium sets the page width (--RS__viewportWidth) when a chapter loads and updates it from a ResizeObserver on
+    // the page body, but the body's width comes from that same value, so resizing the WebView alone never triggers
+    // it: the text keeps its old line breaks and the page lands between two columns. Once the size settles, push
+    // the new width into every loaded chapter (Readium then re-lays out) and go back to where the reader was.
+    @OptIn(FlowPreview::class)
+    LaunchedEffect(navigator) {
+        val fragment = navigator ?: return@LaunchedEffect
+        var resizePending = false
+        var anchor: Locator? = fragment.currentLocator.value
+        launch { fragment.currentLocator.collect { if (!resizePending) anchor = it } }
+        viewSizes
+            .filter { it != IntSize.Zero }
+            .distinctUntilChanged()
+            .drop(1)
+            .onEach { resizePending = true }
+            .debounce(RESIZE_SETTLE_MILLIS)
+            .collect {
+                fragment.view?.findWebViews()?.forEach { it.evaluateJavascript(UPDATE_VIEWPORT_WIDTH_JS, null) }
+                delay(RELAYOUT_MILLIS)
+                anchor?.let { fragment.go(it, animated = false) }
+                resizePending = false
+            }
+    }
+
     LaunchedEffect(navigator, preferences) {
         navigator?.submitPreferences(preferences)
     }
@@ -200,6 +238,23 @@ internal fun EpubNavigatorHost(
 }
 
 private const val SELECTION_DEBOUNCE_MILLIS = 80L
+
+/** Wait this long after the last size change (the side panel animates in) before re-laying out the page. */
+private const val RESIZE_SETTLE_MILLIS = 250L
+
+/** Time for Readium to re-lay out the columns before going back to the reading position. */
+private const val RELAYOUT_MILLIS = 150L
+
+/** Same value Readium's own script sets on load, read from the WebView's current width. */
+private const val UPDATE_VIEWPORT_WIDTH_JS =
+    "document.documentElement.style.setProperty('--RS__viewportWidth'," +
+        "'calc(' + Android.getViewportWidth() + 'px / ' + window.devicePixelRatio + ')');"
+
+private fun View.findWebViews(): List<WebView> = when (this) {
+    is WebView -> listOf(this)
+    is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).findWebViews() }
+    else -> emptyList()
+}
 
 private fun RectF.toPageRect() = PageRect(left, top, right, bottom)
 
