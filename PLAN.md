@@ -400,9 +400,11 @@ Robolectric or instrumented test.
   - Checked on device: tablet width (909 dp) reader column and side panel; TalkBack on → hidden bars come back;
     read-along highlight and scroll; all 5 themes on Reader, Appearance sheet, Contents and Search (Night);
     a mixed Tamil/English book (`dsa.epub`, language "ta, en").
-  - Not possible here: §15 run on an Android 10 device (only the Android 14 A13 is available) and with a
-    real English-only EPUB; pixel-level comparison with the canvas (themes were checked by eye against the
-    tokens instead).
+  - English EPUB (White Nights, 2026-11-30): opens, pages, Contents, case-insensitive search (84 results in
+    4 chapters), English voices in Listen. Found and fixed: Listen started at the top of the chapter file instead
+    of the page on screen.
+  - Not possible here: §15 run on an Android 10 device (only the Android 14 A13 is available); pixel-level
+    comparison with the canvas (themes were checked by eye against the tokens instead).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
