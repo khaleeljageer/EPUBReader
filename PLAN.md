@@ -361,24 +361,42 @@ Robolectric or instrumented test.
   Verified on device: library list, picker import → opens in the reader, no duplicate for the same book, a damaged
   file and an unreadable `file://` VIEW both show a message instead of crashing.
   Tests: DefaultEpubLibrary (import + metadata, duplicate import, failures, source round-trip, delete).
-- **Phase 11: in progress.**
-  - Done: reader typography always applied (publisherStyles off); wide tables kept in the column; book hidden from
-    TalkBack behind full-screen layers; Contents side panel at >= 840 dp; read-along scrolls to the sentence's line.
-  - Cold open (§12, < 1.5 s): the reader calls `reportFullyDrawn` on the first page, so release builds report it
-    ("Fully drawn" in logcat, Macrobenchmark). Measured from tapping a book in the sample library on a Galaxy A13
-    (Exynos 850, below mid-range), Android 14, release build:
-    | Build | First page |
+- **Phase 11: done, except what needs other hardware** (all measurements: Galaxy A13 / Exynos 850, Android 14,
+  release build installed the way users get it: baseline profile + background dexopt).
+  - Earlier: reader typography always applied (publisherStyles off); wide tables kept in the column; book hidden
+    from TalkBack behind full-screen layers; Contents side panel at >= 840 dp; read-along scrolls to the line.
+  - Cold open (§12, < 1.5 s): the reader reports "fully drawn" on the first page (logcat / Macrobenchmark).
+    | Build | First page after tapping a book |
     |-------|------------|
     | No R8, no warm-up | 1.9–2.4 s |
-    | + WebView warm-up in the reader | 1.75–2.2 s |
-    | + R8 | 1.5–1.95 s |
-    | + `EpubReader.prewarm` from the library screen | 1.13–1.66 s (median ~1.49 s) |
-    Breakdown: book open 0.1–0.35 s (background thread), Chromium start-up ~0.35 s (now moved before the tap),
-    Readium loading and laying out the chapter in the WebView 0.9–1.4 s (inside Readium; not changed).
-    `EpubReader.prewarm(context)` is new optional public API; the reader also warms up by itself when a host
-    doesn't call it. The sample app's release build now uses R8 (all screens checked on device).
-  - Left: baseline profile; swipe jank and settings-repaint measurements; Compose UI tests; visual comparison in
-    5 themes; tablet/TalkBack/read-along checks on device; §15 run on Android 10 with a real English EPUB.
+    | + WebView warm-up, R8, `EpubReader.prewarm` | 1.13–1.66 s |
+    | + baseline profile | **1.18–1.32 s** |
+    Left inside Readium: 0.9 s+ loading and laying out the chapter in the WebView.
+  - Baseline profile: `:baselineprofile` drives the sample app (open, turn pages, Appearance, Contents, Search);
+    `:reader` ships the result filtered to `com.jskaleel.epub.**` (`reader/src/main/generated/baselineProfiles`).
+    Regenerate with `./gradlew :reader:generateBaselineProfile` (Android 13+ device; add
+    `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to keep the sample app's data).
+  - Page turns (20 swipes): janky frames 5.1% → 3.5%, slow UI-thread frames 34 → 1. The ~1 late frame left per
+    turn is GPU time drawing the WebView (Readium), not our code.
+  - Settings repaint (§12, < 150 ms): Appearance edits now reach the page through the session at once instead of
+    after the debounce + DataStore write. Stepper tap → repainted page 250–360 ms → 185–300 ms (median ~205 ms).
+    **Still over target on this phone**: the rest is Readium re-laying out the chapter (font size changes the
+    whole column layout). Worth re-measuring on a mid-range device before doing more.
+  - Compose UI tests (Robolectric, 390 × 844 dp) for Reader, Appearance, Contents, Search, Listen, note editor
+    and selection bar: 38 tests.
+  - Found on device and fixed:
+    - Tablet Contents panel: Readium didn't re-lay out when the page narrowed (text cut off between two columns).
+      Now pushes the new width to Readium and returns to the reading position.
+    - Media keys (headset/Bluetooth) were swallowed by the WebView while the reader was open; now go to the
+      read-aloud session.
+    - Chapter name showed the chapter's last section ("Recursion" on the introduction) when the TOC lists
+      sections inside one file; now the chapter heading.
+  - Checked on device: tablet width (909 dp) reader column and side panel; TalkBack on → hidden bars come back;
+    read-along highlight and scroll; all 5 themes on Reader, Appearance sheet, Contents and Search (Night);
+    a mixed Tamil/English book (`dsa.epub`, language "ta, en").
+  - Not possible here: §15 run on an Android 10 device (only the Android 14 A13 is available) and with a
+    real English-only EPUB; pixel-level comparison with the canvas (themes were checked by eye against the
+    tokens instead).
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.
