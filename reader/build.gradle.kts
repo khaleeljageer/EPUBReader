@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.epub.hilt)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -26,7 +27,14 @@ kotlin {
     }
 }
 
+// Ships a baseline profile for the reader's own code, so host apps get it precompiled on install (page turns and
+// opening a book don't wait for the JIT). Regenerate with `./gradlew :reader:generateBaselineProfile` on a device.
+baselineProfile {
+    filter { include("com.jskaleel.epub.**") }
+}
+
 dependencies {
+    baselineProfile(project(":baselineprofile"))
     // Ebook engine. Readium types stay inside com.jskaleel.epub.engine.
     implementation(libs.bundles.readium)
 

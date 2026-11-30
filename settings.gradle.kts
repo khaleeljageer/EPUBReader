@@ -29,3 +29,4 @@ rootProject.name = "SampleEpub"
 include(":app")
 // The ebook reader library (com.jskaleel.epub). Add it to any app with implementation(project(":reader")) or as an AAR.
 include(":reader")
+include(":baselineprofile")

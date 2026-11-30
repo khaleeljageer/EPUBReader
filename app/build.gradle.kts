@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.epub.android.application)
     alias(libs.plugins.epub.android.compose)
     alias(libs.plugins.epub.hilt)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -40,4 +41,16 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.coil.compose)
     implementation(libs.timber)
+    // Installs the reader's baseline profile when the app is sideloaded (Play does this itself).
+    implementation(libs.androidx.profileinstaller)
+}
+
+// `nonMinifiedRelease` is created by the baseline profile plugin to record profiles. It must not be shrunk or
+// obfuscated, or the reader's classes can't be matched by name; with AGP 9's `optimization` block the plugin's own
+// switch doesn't take effect, so turn it off on the variant.
+androidComponents {
+    beforeVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
+        variant.isMinifyEnabled = false
+        variant.shrinkResources = false
+    }
 }
