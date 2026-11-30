@@ -64,7 +64,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val SAMPLE_BOOKS = listOf("november_2026.epub", "dheerkadharisi.epub", "cpim_constitution_tamil.epub")
+private val SAMPLE_BOOKS = listOf(
+    "dsa.epub",
+    "meelaa_ninaivugal.epub",
+    "november_2026.epub",
+    "dheerkadharisi.epub",
+    "cpim_constitution_tamil.epub",
+    "sindhanai_malargal.epub",
+    "august_2026.epub",
+    "ilaipillai_kaan.epub",
+)
 
 @androidx.compose.runtime.Composable
 private fun LibraryRoute(viewModel: LibraryViewModel) {
