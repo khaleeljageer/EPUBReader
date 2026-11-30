@@ -1,3 +1,157 @@
 <resources>
-    <string name="app_name">reader</string>
+    <string name="epub_opening_book">Opening book…</string>
+    <string name="epub_close">Close</string>
+
+    <!-- Reader -->
+    <string name="epub_cd_back_to_library">Back to library</string>
+    <string name="epub_cd_table_of_contents">Table of contents</string>
+    <string name="epub_cd_search_in_book">Search in book</string>
+    <string name="epub_cd_bookmark_page">Bookmark this page</string>
+    <string name="epub_cd_remove_bookmark">Remove bookmark</string>
+    <string name="epub_cd_appearance">Appearance settings</string>
+    <string name="epub_cd_bookmarked_page">Bookmarked page</string>
+    <string name="epub_appearance_button" translatable="false">Aa</string>
+    <string name="epub_listen">Listen</string>
+    <string name="epub_reading_position">Reading position</string>
+    <string name="epub_chapter_page">Chapter %1$d · Page %2$d of %3$d</string>
+    <string name="epub_titled_chapter_page">%1$s · Page %2$d of %3$d</string>
+    <string name="epub_page_of">Page %1$d of %2$d</string>
+    <string name="epub_page_counter">%1$d of %2$d</string>
+
+    <!-- Appearance sheet -->
+    <string name="epub_appearance">Appearance</string>
+    <string name="epub_reset">Reset</string>
+    <string name="epub_done">Done</string>
+    <string name="epub_background">Background</string>
+    <string name="epub_font">Font</string>
+    <string name="epub_font_size">Font size</string>
+    <string name="epub_line_spacing">Line spacing</string>
+    <string name="epub_letter_spacing">Letter spacing</string>
+    <string name="epub_page_margins">Page margins</string>
+    <string name="epub_alignment">Alignment</string>
+
+    <!-- Text selection bar -->
+    <string name="epub_selection_actions">Selected text actions</string>
+    <string name="epub_action_note">Note</string>
+    <string name="epub_action_edit_note">Edit note</string>
+    <string name="epub_action_copy">Copy</string>
+    <string name="epub_action_speak">Speak</string>
+    <string name="epub_action_search">Search</string>
+    <string name="epub_action_delete">Delete</string>
+
+    <!-- Note editor -->
+    <string name="epub_note_add_title">Add note</string>
+    <string name="epub_note_edit_title">Edit note</string>
+    <string name="epub_cancel">Cancel</string>
+    <string name="epub_save">Save</string>
+    <string name="epub_your_note">Your note</string>
+    <string name="epub_note_placeholder">Write your note…</string>
+    <string name="epub_highlight_colour">Highlight colour</string>
+    <string name="epub_also_bookmark">Also bookmark this page</string>
+    <string name="epub_quote_chapter_page">%1$s · Page %2$d</string>
+    <string name="epub_page_label">Page %1$d</string>
+
+    <!-- Contents -->
+    <string name="epub_cd_close_contents">Close and return to book</string>
+    <string name="epub_reading_chapter">Reading Chapter %1$d</string>
+    <string name="epub_reading_titled_chapter">Reading: %1$s</string>
+    <string name="epub_tab_contents">Contents</string>
+    <string name="epub_tab_bookmarks">Bookmarks %1$d</string>
+    <string name="epub_tab_notes">Notes %1$d</string>
+    <string name="epub_tab_highlights">Highlights %1$d</string>
+    <string name="epub_contents_sections">Sections</string>
+    <string name="epub_empty_bookmarks">No bookmarks yet. Tap the bookmark icon while reading to add one.</string>
+    <string name="epub_empty_notes">No notes yet. Select text and tap Note to add one.</string>
+    <string name="epub_empty_highlights">No highlights yet. Select text and pick a colour.</string>
+    <string name="epub_empty_highlights_colour">No highlights in this colour yet.</string>
+    <string name="epub_filter_all">All</string>
+    <string name="epub_export_notes">Export notes</string>
+    <string name="epub_export_untitled">Highlights</string>
+    <string name="epub_go">Go</string>
+    <string name="epub_deleted">Deleted</string>
+    <string name="epub_undo">Undo</string>
+    <plurals name="epub_chapter_count">
+        <item quantity="one">%1$d chapter</item>
+        <item quantity="other">%1$d chapters</item>
+    </plurals>
+
+    <!-- Search -->
+    <string name="epub_cd_back_to_book">Back to book</string>
+    <string name="epub_search_hint">Search in this book</string>
+    <string name="epub_cd_clear_search">Clear search</string>
+    <string name="epub_scope_book">Whole book</string>
+    <string name="epub_scope_chapter">This chapter</string>
+    <string name="epub_scope_annotations">Notes &amp; highlights</string>
+    <string name="epub_whole_word">Match whole word</string>
+    <string name="epub_searching">Searching…</string>
+    <string name="epub_no_results">No results</string>
+    <string name="epub_results_summary">%1$s in %2$s</string>
+    <string name="epub_recent_searches">Recent searches</string>
+    <plurals name="epub_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+
+    <!-- Listen -->
+    <string name="epub_listening">Listening</string>
+    <string name="epub_highlight">Highlight</string>
+    <string name="epub_sentence_page">Sentence %1$d of %2$d · Page %3$d of %4$d</string>
+    <string name="epub_sentence_of">Sentence %1$d of %2$d</string>
+    <string name="epub_tts_preparing">Preparing…</string>
+    <string name="epub_cd_previous_sentence">Previous sentence</string>
+    <string name="epub_cd_next_sentence">Next sentence</string>
+    <string name="epub_cd_play">Play</string>
+    <string name="epub_cd_pause">Pause</string>
+    <string name="epub_speed">Speed</string>
+    <string name="epub_pitch">Pitch</string>
+    <string name="epub_voice">Voice</string>
+    <string name="epub_voice_number">Voice %1$d</string>
+    <string name="epub_voice_online">Online</string>
+    <string name="epub_voice_offline">Offline</string>
+    <string name="epub_voice_high_quality">High quality</string>
+    <string name="epub_voice_needs_internet">Needs internet</string>
+    <string name="epub_tts_missing_title">No %1$s voice installed</string>
+    <string name="epub_tts_missing_body">Download the voice data in your device’s text-to-speech settings, then come back to listen.</string>
+    <string name="epub_tts_install_voice">Install voice data</string>
+    <string name="epub_tts_open_settings">Open text-to-speech settings</string>
+    <string name="epub_tts_failed">Reading aloud stopped because of an error. Try again or choose another voice.</string>
+
+    <!-- Errors when opening a book -->
+    <string name="epub_error_title">Can’t open this book</string>
+    <string name="epub_error_not_found">The file couldn’t be found. It may have been moved or deleted.</string>
+    <string name="epub_error_access_denied">The app no longer has permission to read this file. Open it again from your files.</string>
+    <string name="epub_error_unsupported">This file isn’t an EPUB book. PDF support is coming later.</string>
+    <string name="epub_error_corrupted">This EPUB file is damaged or incomplete.</string>
+
+    <!-- Reading themes -->
+    <string name="epub_theme_paper">Paper</string>
+    <string name="epub_theme_sepia">Sepia</string>
+    <string name="epub_theme_mint">Mint</string>
+    <string name="epub_theme_dusk">Dusk</string>
+    <string name="epub_theme_night">Night</string>
+    <string name="epub_cd_theme_background">%1$s background</string>
+    <!-- Letter shown inside each theme swatch, from the design. -->
+    <string name="epub_theme_swatch_sample" translatable="false">அ</string>
+
+    <!-- Fonts -->
+    <!-- Sample word shown in each font chip, from the design. -->
+    <string name="epub_font_sample" translatable="false">தமிழ்</string>
+
+    <!-- Highlight colours -->
+    <string name="epub_highlight_yellow">Yellow</string>
+    <string name="epub_highlight_green">Green</string>
+    <string name="epub_highlight_blue">Blue</string>
+    <string name="epub_highlight_pink">Pink</string>
+    <string name="epub_cd_highlight_color">%1$s highlight</string>
+
+    <!-- Alignment -->
+    <string name="epub_text_alignment">Text alignment</string>
+    <string name="epub_align_left">Align left</string>
+    <string name="epub_align_justify">Justify</string>
+    <string name="epub_align_center">Centre</string>
+    <string name="epub_align_right">Align right</string>
+
+    <!-- Stepper -->
+    <string name="epub_cd_decrease">Decrease %1$s</string>
+    <string name="epub_cd_increase">Increase %1$s</string>
 </resources>

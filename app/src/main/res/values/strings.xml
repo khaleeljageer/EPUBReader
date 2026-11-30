@@ -1,3 +1,17 @@
 <resources>
-    <string name="app_name">EPUBReader</string>
+    <string name="app_name">Ebook Reader</string>
+    <string name="library_title">Library</string>
+    <string name="library_samples">Sample books</string>
+    <string name="library_empty">No books yet. Import an EPUB or open a sample.</string>
+    <string name="library_import">Import EPUB</string>
+    <string name="library_importing">Importing…</string>
+    <string name="library_percent">%1$d%%</string>
+    <string name="library_delete_title">Remove book?</string>
+    <string name="library_delete_body">“%1$s” and its bookmarks, highlights and notes will be removed from the library.</string>
+    <string name="library_delete">Remove</string>
+    <string name="library_cancel">Cancel</string>
+    <string name="import_error_not_found">The file couldn’t be found.</string>
+    <string name="import_error_access">The app can’t read this file.</string>
+    <string name="import_error_format">That file isn’t an EPUB book.</string>
+    <string name="import_error_corrupted">That EPUB file is damaged.</string>
 </resources>

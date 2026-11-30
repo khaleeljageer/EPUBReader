@@ -1,0 +1,56 @@
+plugins {
+    alias(libs.plugins.epub.android.application)
+    alias(libs.plugins.epub.android.compose)
+    alias(libs.plugins.epub.hilt)
+    alias(libs.plugins.baselineprofile)
+}
+
+android {
+    namespace = "com.example.sampleepub"
+
+    defaultConfig {
+        applicationId = "com.example.sampleepub"
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            optimization {
+                enable = true
+            }
+            // Sample app only: lets a release build be installed for performance checks.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+    // The ebook reader library. Any Hilt app can depend on it the same way.
+    implementation(project(":reader"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.coil.compose)
+    implementation(libs.timber)
+    // Installs the reader's baseline profile when the app is sideloaded (Play does this itself).
+    implementation(libs.androidx.profileinstaller)
+}
+
+// `nonMinifiedRelease` is created by the baseline profile plugin to record profiles. It must not be shrunk or
+// obfuscated, or the reader's classes can't be matched by name; with AGP 9's `optimization` block the plugin's own
+// switch doesn't take effect, so turn it off on the variant.
+androidComponents {
+    beforeVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
+        variant.isMinifyEnabled = false
+        variant.shrinkResources = false
+    }
+}

@@ -1,0 +1,25 @@
+package com.jskaleel.epub.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.jskaleel.epub.feature.reader.ReaderRoute
+import kotlinx.serialization.Serializable
+
+@Serializable
+internal data object ReaderDestination
+
+/**
+ * Screens inside the reader activity. Contents, Search and Listen are layers inside the Reader (not destinations),
+ * so the book stays loaded behind them.
+ */
+@Composable
+internal fun ReaderNavHost(onClose: () -> Unit) {
+    val navController = rememberNavController()
+    NavHost(navController = navController, startDestination = ReaderDestination) {
+        composable<ReaderDestination> {
+            ReaderRoute(onClose = onClose)
+        }
+    }
+}
