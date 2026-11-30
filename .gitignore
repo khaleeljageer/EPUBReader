@@ -12,3 +12,11 @@ local.properties
 
 # Readium test-app copy kept locally as reference code; not part of the build
 /reference
+
+# Natural Tamil voice model (91 MB), bundled into the sample app from a local copy; see tools/indic-tts/README.md
+/app/src/main/assets/epub_reader/tts/
+
+# Release outputs and signing keys never go into git
+/app/release/
+*.jks
+*.keystore

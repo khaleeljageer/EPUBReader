@@ -20,7 +20,29 @@ Branch `indic-tts`. Model: [sulabhkatiyar/indic-tiny-tts-tamil](https://huggingf
 (sentence highlight in the page, read-along, media notification, lock screen, speed, pitch, voice switch) is Readium's
 TTS navigator, unchanged.
 
-## Installing the model on a device (not bundled yet)
+## Bundling the model in the APK
+
+The sample app bundles the model when the folder is present at
+`app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/` (`config.json` + `onnx/*.onnx`; git-ignored). It ships
+the **int8 vocoder** (`quantize_dynamic`, QInt8 weights; 54 → 13.7 MB) with fp32 text encoder and flow decoder:
+50 MB in all.
+`.onnx` assets are stored uncompressed. On first Listen with a natural voice, `IndicTtsModelStore` copies the files
+into `noBackupFilesDir` (ONNX Runtime needs a file path); it copies again when a bundled file's size changes. Release
+builds are ARM-only (`armeabi-v7a`, `arm64-v8a`).
+The reader keeps all `ai.onnxruntime` classes from R8 (`reader/consumer-rules.pro`) because its JNI code looks them up
+by name.
+
+```sh
+git clone https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil   # needs git-lfs
+mkdir -p app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil
+cp -r indic-tiny-tts-tamil/config.json indic-tiny-tts-tamil/onnx app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/
+# replace the vocoder with its int8 version
+python -c "from onnxruntime.quantization import quantize_dynamic, QuantType; quantize_dynamic('indic-tiny-tts-tamil/onnx/vocoder.onnx', 'app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/onnx/vocoder.onnx', weight_type=QuantType.QInt8)"
+```
+
+## Side-loading the model (debug builds only, without bundling)
+
+`run-as` only works on debuggable builds.
 
 ```sh
 git clone https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil   # needs git-lfs; only config.json + onnx/ are used
@@ -75,8 +97,8 @@ Size options (log-spectrogram distance against fp32; for scale, two fp32 runs wi
 
 ## Open items before shipping
 
-1. **Model delivery**: 91 MB (or 50 MB with an int8 vocoder). Use a download on first use (Play Asset Delivery or a
-   plain download into `noBackupFilesDir`), not the APK.
+1. **Model delivery**: bundled in the sample APK for now (50 MB with the int8 vocoder, plus 50 MB once it's copied
+   out on first use). For Play, use Play Asset Delivery or a download on first use.
 2. **APK size**: `onnxruntime-android` adds 26 MB (armeabi-v7a) / 36 MB (arm64) of native code per ABI. Use ABI splits
    or app bundles, or a minimal ORT build with only these graphs' operators.
 3. **Telemetry**: ORT 1.32's AAR adds `INTERNET` and a telemetry `ContentProvider`. The reader removes the provider. Host

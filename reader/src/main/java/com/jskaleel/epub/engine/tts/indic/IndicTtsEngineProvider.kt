@@ -24,25 +24,37 @@ import timber.log.Timber
  * Where the natural-voice model lives and its loaded instance (loading the three graphs takes a moment and ~200 MB,
  * so it is kept for the app's lifetime once used).
  *
- * Feasibility build: the model is not bundled or downloaded yet. Push the Hugging Face folder
- * `sulabhkatiyar/indic-tiny-tts-tamil` (config.json + onnx/) to `/data/local/tmp` and copy it into [dir] with
- * `adb shell run-as <app id> cp -r …` (see the feasibility notes).
+ * A host app bundles the model by putting the Hugging Face folder `sulabhkatiyar/indic-tiny-tts-tamil`
+ * (config.json + onnx/) in its assets at [ASSET_DIR], stored uncompressed (`noCompress += "onnx"`). ONNX Runtime
+ * needs a file path, so the first use copies it into [dir]. Without bundled assets the model can still be
+ * side-loaded into [dir] on debug builds (see tools/indic-tts/README.md).
  */
 @Singleton
 internal class IndicTtsModelStore @Inject constructor(@ApplicationContext private val context: Context) {
     private val mutex = Mutex()
     private var model: IndicTtsModel? = null
 
-    /** Internal, excluded from Auto Backup (91 MB that can be downloaded again). */
+    /** Internal, excluded from Auto Backup (91 MB that can be copied or downloaded again). */
     val dir: File get() = File(context.noBackupFilesDir, "epub_reader/tts/indic-tiny-tts-tamil")
+
+    /** Whether the host app bundles the model in its assets. */
+    private val bundled: Boolean by lazy {
+        runCatching {
+            val graphs = context.assets.list("$ASSET_DIR/onnx").orEmpty().toSet()
+            "config.json" in context.assets.list(ASSET_DIR).orEmpty() && GRAPHS.all { "$it.onnx" in graphs }
+        }.getOrDefault(false)
+    }
 
     /** Whether a natural voice exists for [language] (only Tamil for now). */
     fun supports(language: String?): Boolean = language?.substringBefore('-')?.lowercase() == "ta" && isInstalled()
 
-    fun isInstalled(): Boolean = File(dir, "config.json").isFile && GRAPHS.all { File(dir, "onnx/$it.onnx").isFile }
+    fun isInstalled(): Boolean = bundled || isCopied()
+
+    private fun isCopied(): Boolean = MODEL_FILES.all { File(dir, it).isFile }
 
     suspend fun load(): IndicTtsModel = mutex.withLock {
-        model ?: withContext(Dispatchers.Default) {
+        model ?: withContext(Dispatchers.IO) {
+            if (bundled) installFromAssets()
             val started = System.nanoTime()
             IndicTtsModel(dir).also {
                 Timber.i("indic-tts model loaded in %d ms", (System.nanoTime() - started) / 1_000_000)
@@ -50,8 +62,35 @@ internal class IndicTtsModelStore @Inject constructor(@ApplicationContext privat
         }.also { model = it }
     }
 
+    /**
+     * Copies each bundled file whose size differs from the installed copy (first use, or an app update that ships
+     * a new model). Writes to a temporary file first so an interrupted copy never looks installed.
+     */
+    private fun installFromAssets() {
+        val started = System.nanoTime()
+        var copied = 0
+        for (name in MODEL_FILES) {
+            val target = File(dir, name)
+            val size = runCatching { context.assets.openFd("$ASSET_DIR/$name").use { it.length } }.getOrDefault(-1L)
+            if (size >= 0 && target.isFile && target.length() == size) continue
+            target.parentFile?.mkdirs()
+            val partial = File(target.path + ".part")
+            context.assets.open("$ASSET_DIR/$name").use { input ->
+                partial.outputStream().use { input.copyTo(it, COPY_BUFFER) }
+            }
+            check(partial.renameTo(target)) { "could not install $name" }
+            copied++
+        }
+        if (copied > 0) {
+            Timber.i("indic-tts copied %d model files in %d ms", copied, (System.nanoTime() - started) / 1_000_000)
+        }
+    }
+
     private companion object {
+        const val ASSET_DIR = "epub_reader/tts/indic-tiny-tts-tamil"
+        const val COPY_BUFFER = 1 shl 20
         val GRAPHS = listOf("text_encoder", "flow_decoder", "vocoder")
+        val MODEL_FILES = listOf("config.json") + GRAPHS.map { "onnx/$it.onnx" }
     }
 }
 
