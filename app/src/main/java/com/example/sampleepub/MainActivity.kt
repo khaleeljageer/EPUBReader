@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private val SAMPLE_BOOKS = listOf(
+    "White_Nights-Fyodor_Dostoevsky.epub",
     "dsa.epub",
     "meelaa_ninaivugal.epub",
     "november_2026.epub",

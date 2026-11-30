@@ -3,6 +3,7 @@ package com.example.sampleepub.library
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -85,17 +87,20 @@ fun LibraryScreen(
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(start = 16.dp, top = 8.dp),
                 )
+                // Scrolls sideways so every sample keeps its full name, however many there are.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     samples.forEach { asset ->
                         AssistChip(
                             onClick = { onOpenSample(asset) },
                             label = {
-                                Text(asset.removeSuffix(".epub"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(asset.removeSuffix(".epub"), maxLines = 1)
                             },
-                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
