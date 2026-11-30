@@ -81,6 +81,7 @@ internal fun EpubNavigatorHost(
     onLocationChanged: (location: BookLocation, progression: Double) -> Unit,
     onPageChanged: (pageIndex: Int, pageCount: Int) -> Unit,
     onTap: (x: Float, width: Float) -> Unit,
+    onSwipe: () -> Unit,
     onSelectionChanged: (TextSelection?) -> Unit,
     onHighlightTapped: (highlightId: Long, rect: PageRect?) -> Unit,
     modifier: Modifier = Modifier,
@@ -97,6 +98,7 @@ internal fun EpubNavigatorHost(
     val currentOnLocationChanged by rememberUpdatedState(onLocationChanged)
     val currentOnPageChanged by rememberUpdatedState(onPageChanged)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnSwipe by rememberUpdatedState(onSwipe)
     val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     val currentOnHighlightTapped by rememberUpdatedState(onHighlightTapped)
     // Selection changes (start, handle drags) are coalesced before asking Readium for the selection.
@@ -112,7 +114,11 @@ internal fun EpubNavigatorHost(
 
     AndroidView(
         modifier = modifier.onSizeChanged { viewSizes.value = it },
-        factory = { viewContext -> FragmentContainerView(viewContext).apply { id = containerId } },
+        factory = { viewContext ->
+            SwipeObservingLayout(viewContext, onSwipe = { currentOnSwipe() }).apply {
+                addView(FragmentContainerView(viewContext).apply { id = containerId })
+            }
+        },
         update = { view ->
             view.importantForAccessibility = if (hiddenFromAccessibility) {
                 View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS

@@ -218,6 +218,7 @@ internal fun ReaderRoute(
                             // With the selection bar open, a tap on the page only closes it.
                             if (annotations.active.value != null) annotations.dismiss() else viewModel.onTap(x, width)
                         },
+                        onSwipe = viewModel::onPageSwipe,
                         onSelectionChanged = annotations::onSelectionChanged,
                         onHighlightTapped = annotations::onHighlightTapped,
                         hiddenFromAccessibility = layer != ReaderLayer.NONE && !contentsBeside,

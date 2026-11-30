@@ -226,10 +226,23 @@ internal class ReaderViewModel @Inject constructor(
     fun onTap(x: Float, width: Float) {
         val book = (openState.value as? OpenState.Ready)?.book ?: return
         when (TapZones.zoneAt(x, width, book.isRightToLeft)) {
-            TapZone.PREVIOUS -> commandChannel.trySend(ReaderCommand.Previous)
-            TapZone.NEXT -> commandChannel.trySend(ReaderCommand.Next)
+            TapZone.PREVIOUS -> turnPage(ReaderCommand.Previous)
+            TapZone.NEXT -> turnPage(ReaderCommand.Next)
             TapZone.CENTER -> barsVisible.update { !it }
         }
+    }
+
+    /**
+     * The user started swiping a page. Turning pages means they're reading, so the bars step aside (as in most
+     * reading apps); a centre tap brings them back. Jumps (slider, Contents, Search, read-aloud) keep them.
+     */
+    fun onPageSwipe() {
+        barsVisible.value = false
+    }
+
+    private fun turnPage(command: ReaderCommand) {
+        barsVisible.value = false
+        commandChannel.trySend(command)
     }
 
     /** Adds a bookmark on the current page, or removes the ones already on it. */
@@ -267,7 +280,7 @@ internal class ReaderViewModel @Inject constructor(
 
     /** A volume key was pressed while volume-key paging is on. */
     fun onPageKey(forward: Boolean) {
-        commandChannel.trySend(if (forward) ReaderCommand.Next else ReaderCommand.Previous)
+        turnPage(if (forward) ReaderCommand.Next else ReaderCommand.Previous)
     }
 
     /** Saves the position right away (the activity is going to the background). */

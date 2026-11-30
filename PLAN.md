@@ -206,6 +206,8 @@ Robolectric or instrumented test.
    signs are letters ("கல்" must not match "கால்").
 7. (Confirmed 2026-11-30) **Text selection uses ReadiumCSS's default light blue**; Readium's colour settings have no
    alpha, so the spec's translucent accent can't be expressed.
+8. (2026-11-30) **Turning a page hides the bars** (swipe, edge tap, volume key), as in most reading apps; a centre
+   tap shows them again. Jumps (slider, Contents, Search, read-aloud) keep them, and TalkBack keeps them visible.
 
 ## Status
 
