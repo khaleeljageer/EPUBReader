@@ -27,14 +27,15 @@ internal data class AppearanceUiState(
 )
 
 /**
- * Edits the global reading settings. Changes show in the sheet at once and are written (and so applied to the
- * page) after [Motion.SETTINGS_DEBOUNCE_MILLIS], which keeps hold-to-repeat smooth (CLAUDE.md §6.2).
+ * Edits the global reading settings. Changes show in the sheet and on the page at once (through the session's
+ * preview) and are saved after [Motion.SETTINGS_DEBOUNCE_MILLIS], so holding a stepper doesn't write on every step
+ * (CLAUDE.md §6.2).
  */
 @OptIn(FlowPreview::class)
 @HiltViewModel
 internal class AppearanceViewModel @Inject constructor(
     private val repository: ReaderSettingsRepository,
-    session: ReaderSession,
+    private val session: ReaderSession,
 ) : ViewModel() {
     private val language: StateFlow<String?> = session.openState
         .map { (it as? OpenState.Ready)?.book?.book?.language }
@@ -53,27 +54,36 @@ internal class AppearanceViewModel @Inject constructor(
         viewModelScope.launch {
             draft.filterNotNull().debounce(Motion.SETTINGS_DEBOUNCE_MILLIS).collect { edited ->
                 repository.update { edited }
+                // Saved: the page can follow the stored settings again (unless a newer edit is showing).
+                if (session.settingsPreview.value == edited) session.previewSettings(null)
             }
         }
     }
 
     fun update(transform: (ReaderSettings) -> ReaderSettings) {
         val current = uiState.value?.settings ?: return
-        draft.value = transform(current).effectiveFor(language.value)
+        edit(transform(current).effectiveFor(language.value))
+    }
+
+    private fun edit(settings: ReaderSettings) {
+        draft.value = settings
+        session.previewSettings(settings)
     }
 
     /** Restores the reading defaults from CLAUDE.md §6.2 (TTS and other preferences are kept). */
     fun reset() {
         val current = uiState.value?.settings ?: ReaderSettings.DEFAULT
         val defaults = ReaderSettings.DEFAULT
-        draft.value = current.copy(
-            theme = defaults.theme,
-            font = defaults.font,
-            fontSizeSp = defaults.fontSizeSp,
-            lineHeight = defaults.lineHeight,
-            letterSpacingSp = defaults.letterSpacingSp,
-            marginDp = defaults.marginDp,
-            align = defaults.align,
-        ).effectiveFor(language.value)
+        edit(
+            current.copy(
+                theme = defaults.theme,
+                font = defaults.font,
+                fontSizeSp = defaults.fontSizeSp,
+                lineHeight = defaults.lineHeight,
+                letterSpacingSp = defaults.letterSpacingSp,
+                marginDp = defaults.marginDp,
+                align = defaults.align,
+            ).effectiveFor(language.value),
+        )
     }
 }

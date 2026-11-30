@@ -7,6 +7,7 @@ import com.jskaleel.epub.engine.OpenBookResult
 import com.jskaleel.epub.engine.ReadableBook
 import com.jskaleel.epub.engine.tts.ReadAloud
 import com.jskaleel.epub.model.BookLocation
+import com.jskaleel.epub.model.ReaderSettings
 import dagger.hilt.android.ActivityRetainedLifecycle
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
@@ -57,6 +58,14 @@ internal interface ReaderSession {
     fun showSearchHit(location: BookLocation)
 
     fun clearSearchHit()
+
+    /**
+     * Settings being edited in the Appearance sheet, shown on the page at once and before they are saved, so a
+     * stepper tap repaints the page without waiting for the disk (CLAUDE.md §12: < 150 ms). Null when none.
+     */
+    val settingsPreview: StateFlow<ReaderSettings?>
+
+    fun previewSettings(settings: ReaderSettings?)
 }
 
 @ActivityRetainedScoped
@@ -118,5 +127,12 @@ internal class DefaultReaderSession @Inject constructor(
 
     override fun clearSearchHit() {
         _searchHit.value = null
+    }
+
+    private val _settingsPreview = MutableStateFlow<ReaderSettings?>(null)
+    override val settingsPreview: StateFlow<ReaderSettings?> = _settingsPreview.asStateFlow()
+
+    override fun previewSettings(settings: ReaderSettings?) {
+        _settingsPreview.value = settings
     }
 }

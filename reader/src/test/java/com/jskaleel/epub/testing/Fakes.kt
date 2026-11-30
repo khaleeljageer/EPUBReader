@@ -91,6 +91,12 @@ internal class FakeReaderSession(book: ReadableBook? = FakeReadableBook()) : Rea
     override fun clearSearchHit() {
         searchHit.value = null
     }
+
+    override val settingsPreview = MutableStateFlow<ReaderSettings?>(null)
+
+    override fun previewSettings(settings: ReaderSettings?) {
+        settingsPreview.value = settings
+    }
 }
 
 internal class FakeSettingsRepository(initial: ReaderSettings = ReaderSettings.DEFAULT) : ReaderSettingsRepository {

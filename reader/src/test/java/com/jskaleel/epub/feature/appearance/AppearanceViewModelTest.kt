@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,6 +39,38 @@ class AppearanceViewModelTest {
         advanceTimeBy(61)
         runCurrent()
         assertEquals(20, repository.state.value.fontSizeSp)
+    }
+
+    @Test
+    fun `the page previews an edit at once and follows the saved settings after the write`() =
+        runTest(main.dispatcher) {
+            val repository = FakeSettingsRepository()
+            val session = FakeReaderSession(FakeReadableBook(testBook("en")))
+            val vm = AppearanceViewModel(repository, session)
+            runCurrent()
+
+            vm.update { it.copy(fontSizeSp = 20) }
+            runCurrent()
+            assertEquals(20, session.settingsPreview.value?.fontSizeSp)
+
+            advanceUntilIdle()
+            assertEquals(20, repository.state.value.fontSizeSp)
+            assertNull(session.settingsPreview.value)
+        }
+
+    @Test
+    fun `a newer edit keeps previewing while an older one is saved`() = runTest(main.dispatcher) {
+        val repository = FakeSettingsRepository()
+        val session = FakeReaderSession(FakeReadableBook(testBook("en")))
+        val vm = AppearanceViewModel(repository, session)
+        runCurrent()
+
+        vm.update { it.copy(fontSizeSp = 20) }
+        advanceTimeBy(61)
+        runCurrent()
+        vm.update { it.copy(fontSizeSp = 21) }
+        runCurrent()
+        assertEquals(21, session.settingsPreview.value?.fontSizeSp)
     }
 
     @Test

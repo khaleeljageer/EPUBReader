@@ -85,9 +85,14 @@ internal class ReaderViewModel @Inject constructor(
 ) : ViewModel() {
     val openState: StateFlow<OpenState> = session.openState
 
-    /** Null until the stored settings are read, so the first page is laid out once with the right style. */
+    /**
+     * Null until the stored settings are read, so the first page is laid out once with the right style. Settings
+     * being edited in the Appearance sheet win over the stored ones until they are saved.
+     */
     val settings: StateFlow<ReaderSettings?> =
-        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        combine(settingsRepository.settings, session.settingsPreview) { saved, preview -> preview ?: saved }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val position = MutableStateFlow(ReadingPosition(null, null, 0.0, null, null))
     private val barsVisible = MutableStateFlow(true)
