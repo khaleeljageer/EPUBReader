@@ -167,8 +167,11 @@ internal fun ReaderRoute(
                         },
                         onOpenAppearance = { showAppearance = true },
                         onListen = {
-                            listenFrom = null
-                            layer = ReaderLayer.LISTEN
+                            // Start reading at the top of the page on screen, not the start of the chapter file.
+                            scope.launch {
+                                listenFrom = navigator?.firstVisibleLocation()
+                                layer = ReaderLayer.LISTEN
+                            }
                         },
                         onScrub = viewModel::scrubTo,
                     ),

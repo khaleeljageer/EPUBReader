@@ -2,6 +2,7 @@ package com.jskaleel.epub.engine.navigator
 
 import androidx.compose.ui.graphics.Color
 import com.jskaleel.epub.engine.decoration.ReaderDecorations
+import com.jskaleel.epub.engine.toBookLocation
 import com.jskaleel.epub.engine.toLocator
 import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.Highlight
@@ -17,6 +18,13 @@ internal interface ReaderNavigator {
 
     /** Start of the text visible on the current page, for bookmark excerpts. */
     suspend fun visibleText(): String?
+
+    /**
+     * The first element visible on the page, precise enough for read-aloud to start there. The reader's position
+     * only has the progression through the chapter file, which Readium's TTS ignores (it would start at the top of
+     * the file).
+     */
+    suspend fun firstVisibleLocation(): BookLocation?
 
     /** Draws [highlights] (and note markers) on the pages. */
     suspend fun showHighlights(highlights: List<Highlight>, isDarkTheme: Boolean, accent: Color)
@@ -39,6 +47,8 @@ internal class EpubReaderNavigator(private val fragment: EpubNavigatorFragment) 
         val locator = location.toLocator() ?: return false
         return fragment.go(locator, animated)
     }
+
+    override suspend fun firstVisibleLocation(): BookLocation? = fragment.firstVisibleElementLocator()?.toBookLocation()
 
     override suspend fun visibleText(): String? {
         val text = fragment.firstVisibleElementLocator()?.text ?: return null
