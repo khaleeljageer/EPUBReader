@@ -6,6 +6,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.jskaleel.epub.R
@@ -130,18 +131,32 @@ internal data class ReaderTypography(
     val swatchSample: TextStyle = TextStyle(fontFamily = HindMaduraiFamily, fontSize = 18.sp),
 )
 
-/** Material typography mapped to the same tokens so stock components match. */
+/**
+ * Material typography mapped to the same tokens so stock components match.
+ *
+ * Every style is normalised to `sp` line heights: Material components lerp between styles
+ * (e.g. a text field's label animates bodyLarge → bodySmall), and Compose throws
+ * "Cannot perform operation for Em and Sp" when one side is `em` and the other `sp`.
+ */
 internal fun ReaderTypography.toMaterialTypography(): Typography {
     val base = Typography()
     return base.copy(
         titleLarge = base.titleLarge.copy(fontFamily = InterFamily),
-        titleMedium = titleMedium,
-        titleSmall = label.copy(fontSize = 14.sp),
-        bodyLarge = body,
-        bodyMedium = bodySmall,
-        bodySmall = caption,
-        labelLarge = settingLabel,
-        labelMedium = label,
-        labelSmall = micro,
+        titleMedium = titleMedium.inSp(),
+        titleSmall = label.copy(fontSize = 14.sp).inSp(),
+        bodyLarge = body.inSp(),
+        bodyMedium = bodySmall.inSp(),
+        bodySmall = caption.inSp(),
+        labelLarge = settingLabel.inSp(),
+        labelMedium = label.inSp(),
+        labelSmall = micro.inSp(),
     )
+}
+
+/** Converts `em` line height and letter spacing to `sp` (relative to this style's font size). */
+internal fun TextStyle.inSp(): TextStyle {
+    val size = fontSize
+    if (!size.isSp) return this
+    fun TextUnit.toSp(): TextUnit = if (isEm) (value * size.value).sp else this
+    return copy(lineHeight = lineHeight.toSp(), letterSpacing = letterSpacing.toSp())
 }
