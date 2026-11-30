@@ -225,7 +225,7 @@ Full screen. **Header:** cover thumbnail (52 × 76 dp, 4 dp radius) · title (Hi
 - **Bookmarks:** ribbon icon · "Chapter · Page · relative date" · excerpt (≤ 2 lines, Hind Madurai 16 sp). Tap = go there; swipe left or long-press = delete, with an Undo snackbar.
 - **Notes:** location + date · highlighted quote (in its highlight colour) · note text with a note icon. Tap = go there; long-press = edit or delete.
 - **Highlights:** colour filter chips (All, Yellow, Green, Blue, Pink) · location · quote shown in its colour. Empty state: "No highlights in this colour yet."
-- **Footer:** "Go to page…" (outlined) · "Export notes" (filled, accent). Export writes Markdown/plain text of the highlights and notes for the book and opens the Android share sheet.
+- **Footer:** "Export notes" (filled, accent, full width). There is no "Go to page…": page numbers change with font size, line spacing and margins, so a page number isn't a stable target (use the TOC or the Reader's position slider). Export writes Markdown/plain text of the highlights and notes for the book and opens the Android share sheet.
 
 ### 6.4 Search (`SearchScreen`) — feature 6
 

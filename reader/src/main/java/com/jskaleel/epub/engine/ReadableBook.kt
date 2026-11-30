@@ -24,9 +24,6 @@ internal interface ReadableBook {
     /** The book page (Readium position, 1-based) that contains [location]. */
     suspend fun pageOf(location: BookLocation): Int?
 
-    /** The start of book page [page] (1-based), for "Go to page…". */
-    suspend fun locationOfPage(page: Int): BookLocation?
-
     /**
      * Starts a case-insensitive search for [query] (already NFC-normalised). Returns null when the book can't be
      * searched. Diacritics are ignored except in Tamil, where vowel signs are letters (CLAUDE.md §6.4, §11).

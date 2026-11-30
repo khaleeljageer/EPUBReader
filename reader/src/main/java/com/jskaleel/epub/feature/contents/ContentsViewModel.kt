@@ -54,7 +54,6 @@ internal data class ContentsUiState(
     /** All highlights, for the tab count and export. */
     val highlights: List<HighlightItem> = emptyList(),
     val filter: HighlightColor? = null,
-    val pageCount: Int? = null,
 ) {
     val filteredHighlights: List<HighlightItem>
         get() = if (filter == null) highlights else highlights.filter { it.highlight.color == filter }
@@ -96,14 +95,12 @@ internal class ContentsViewModel @Inject constructor(
         }
     }
 
-    private val pageCount: Flow<Int?> = book.map<ReadableBook, Int?> { it.positionCount() }
-
     val uiState: StateFlow<ContentsUiState> = combine(
-        combine(book, tocPages, pageCount) { b, pages, count -> Triple(b, pages, count) },
+        combine(book, tocPages, ::Pair),
         session.currentLocation,
         annotations,
         filter,
-    ) { (book, pages, count), current, notes, selectedFilter ->
+    ) { (book, pages), current, notes, selectedFilter ->
         val currentIndex = current?.let(book::chapterIndexAt)
         ContentsUiState(
             title = book.book.title,
@@ -117,7 +114,6 @@ internal class ContentsViewModel @Inject constructor(
             notes = notes.highlights.filter { it.highlight.hasNote },
             highlights = notes.highlights,
             filter = selectedFilter,
-            pageCount = count,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ContentsUiState())
 
@@ -136,15 +132,6 @@ internal class ContentsViewModel @Inject constructor(
     fun goTo(location: BookLocation) {
         session.requestLocation(location)
         effectChannel.trySend(ContentsEffect.Navigated)
-    }
-
-    /** Returns false when [page] is outside the book. */
-    fun goToPage(page: Int): Boolean {
-        val count = uiState.value.pageCount ?: return false
-        if (page !in 1..count) return false
-        val book = (session.openState.value as? OpenState.Ready)?.book ?: return false
-        viewModelScope.launch { book.locationOfPage(page)?.let(::goTo) }
-        return true
     }
 
     fun deleteBookmark(bookmark: Bookmark) {

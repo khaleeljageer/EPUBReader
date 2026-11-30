@@ -166,7 +166,7 @@ internal fun ReaderBottomBar(
 
         else -> stringResource(R.string.epub_page_of, shownPage, count)
     }
-    val goToPage = stringResource(R.string.epub_go_to_page)
+    val positionLabel = stringResource(R.string.epub_reading_position)
     val sliderDescription = if (shownPage != null && count != null) {
         stringResource(R.string.epub_page_of, shownPage, count)
     } else {
@@ -207,7 +207,7 @@ internal fun ReaderBottomBar(
                     inactiveTrackColor = colors.divider,
                 ),
                 modifier = Modifier.semantics {
-                    contentDescription = goToPage
+                    contentDescription = positionLabel
                     stateDescription = sliderDescription
                 },
             )

@@ -63,7 +63,6 @@ class ContentsViewModelTest {
         val toc = vm.uiState.value.toc
         assertEquals(listOf(null, null, 9), toc.map { it.page })
         assertEquals(0, vm.uiState.value.chapterCount) // only level-0 entries with a location count
-        assertEquals(40, vm.uiState.value.pageCount)
     }
 
     @Test
@@ -105,19 +104,6 @@ class ContentsViewModelTest {
             advanceUntilIdle()
             assertEquals(1, vm.uiState.value.bookmarks.size)
         }
-    }
-
-    @Test
-    fun `going to a page asks the reader to jump and closes contents`() = runTest(main.dispatcher) {
-        val vm = viewModel()
-        advanceUntilIdle()
-        assertFalse(vm.goToPage(41))
-        vm.effects.test {
-            assertTrue(vm.goToPage(12))
-            advanceUntilIdle()
-            assertEquals(ContentsEffect.Navigated, awaitItem())
-        }
-        assertEquals(locationJson(position = 12), session.requestedLocations.first())
     }
 
     @Test

@@ -100,7 +100,6 @@ internal class ContentsActions(
     val onEditNote: (HighlightItem) -> Unit = {},
     val onDeleteHighlight: (Highlight) -> Unit = {},
     val onFilter: (HighlightColor?) -> Unit = {},
-    val onGoToPage: () -> Unit = {},
     val onExport: () -> Unit = {},
 )
 
@@ -124,22 +123,15 @@ internal fun ContentsScreen(
             }
         }
         HorizontalDivider(thickness = Sizes.divider, color = colors.divider)
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.s12),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-        ) {
-            OutlinedButton(
-                onClick = actions.onGoToPage,
-                enabled = state.pageCount != null,
-                modifier = Modifier.weight(1f).heightIn(min = Sizes.touchTarget),
-            ) { Text(stringResource(R.string.epub_go_to_page_ellipsis), color = colors.text) }
-            Button(
-                onClick = actions.onExport,
-                enabled = state.highlights.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                modifier = Modifier.weight(1f).heightIn(min = Sizes.touchTarget),
-            ) { Text(stringResource(R.string.epub_export_notes)) }
-        }
+        Button(
+            onClick = actions.onExport,
+            enabled = state.highlights.isNotEmpty(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.screenHorizontal, vertical = Spacing.s12)
+                .heightIn(min = Sizes.touchTarget),
+        ) { Text(stringResource(R.string.epub_export_notes)) }
     }
 }
 
@@ -620,7 +612,6 @@ private fun ContentsPreview(@PreviewParameter(ReadingThemePreviewProvider::class
                     TocRow(TocEntry("1. தோற்றுவாய்", 0, location, "b"), 7, true),
                     TocRow(TocEntry("2. அன்பு", 0, location, "c"), 11, false),
                 ),
-                pageCount = 86,
             ),
             tab = ContentsTab.CONTENTS,
             actions = ContentsActions(),

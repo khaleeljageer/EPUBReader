@@ -49,7 +49,6 @@ internal fun ContentsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val noteEditor by viewModel.noteEditor.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(ContentsTab.CONTENTS) }
-    var showGoToPage by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -87,7 +86,6 @@ internal fun ContentsRoute(
                 onEditNote = viewModel::editNote,
                 onDeleteHighlight = viewModel::deleteHighlight,
                 onFilter = viewModel::selectFilter,
-                onGoToPage = { showGoToPage = true },
                 onExport = {
                     val markdown = NotesExporter.toMarkdown(
                         title = state.title,
@@ -102,13 +100,6 @@ internal fun ContentsRoute(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 
-    if (showGoToPage) {
-        GoToPageDialog(
-            pageCount = state.pageCount ?: 0,
-            onGo = { page -> viewModel.goToPage(page).also { ok -> if (ok) showGoToPage = false } },
-            onDismiss = { showGoToPage = false },
-        )
-    }
     noteEditor?.let { editor ->
         NoteEditorSheet(
             state = editor,
@@ -118,46 +109,6 @@ internal fun ContentsRoute(
         )
     }
 }
-
-@Composable
-private fun GoToPageDialog(pageCount: Int, onGo: (Int) -> Boolean, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
-    val submit = { invalid = !(text.toIntOrNull()?.let(onGo) ?: false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = ReaderTheme.colors.sheet,
-        title = { Text(stringResource(R.string.epub_go_to_page), style = ReaderTheme.typography.titleMedium) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { value ->
-                    text = value.filter(Char::isDigit).take(MAX_PAGE_DIGITS)
-                    invalid = false
-                },
-                singleLine = true,
-                label = { Text(stringResource(R.string.epub_go_to_page_hint, pageCount)) },
-                isError = invalid,
-                supportingText = if (invalid) {
-                    { Text(stringResource(R.string.epub_go_to_page_invalid, pageCount)) }
-                } else {
-                    null
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = submit) { Text(stringResource(R.string.epub_go), color = ReaderTheme.colors.accent) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.epub_cancel), color = ReaderTheme.colors.muted)
-            }
-        },
-    )
-}
-
-private const val MAX_PAGE_DIGITS = 6
 
 private fun shareText(context: Context, title: String, text: String) {
     val send = Intent(Intent.ACTION_SEND)

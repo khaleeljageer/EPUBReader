@@ -67,7 +67,6 @@ class ContentsScreenTest {
         ),
         notes = listOf(yellow),
         highlights = listOf(yellow, green),
-        pageCount = 86,
     )
 
     private var state by mutableStateOf(baseState)
@@ -87,7 +86,6 @@ class ContentsScreenTest {
                         onDeleteBookmark = { events += "delete ${it.excerpt}" },
                         onDeleteHighlight = { events += "delete ${it.text}" },
                         onFilter = { state = state.copy(filter = it) },
-                        onGoToPage = { events += "goToPage" },
                         onExport = { events += "export" },
                     ),
                 )
@@ -153,8 +151,7 @@ class ContentsScreenTest {
     fun headerAndFooterActions() {
         setContent()
         compose.onNodeWithContentDescription("Close and return to book").performClick()
-        compose.onNodeWithText("Go to page…").performClick()
         compose.onNodeWithText("Export notes").performClick()
-        assertEquals(listOf<Any>("close", "goToPage", "export"), events)
+        assertEquals(listOf<Any>("close", "export"), events)
     }
 }

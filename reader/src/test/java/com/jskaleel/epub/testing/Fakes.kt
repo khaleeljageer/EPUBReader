@@ -44,9 +44,6 @@ internal class FakeReadableBook(
 
     override suspend fun pageOf(location: BookLocation): Int? = pages[location]
 
-    override suspend fun locationOfPage(page: Int): BookLocation? =
-        if (page in 1..positions) locationJson(position = page) else null
-
     /** Page numbers the fake reports for given locations. */
     val pages = mutableMapOf<BookLocation, Int>()
 

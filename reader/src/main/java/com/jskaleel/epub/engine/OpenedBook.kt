@@ -65,8 +65,6 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
         return match?.index?.plus(1)
     }
 
-    override suspend fun locationOfPage(page: Int): BookLocation? = allPositions().getOrNull(page - 1)?.toBookLocation()
-
     override suspend fun search(query: String, wholeWord: Boolean): BookSearch? {
         val options = SearchService.Options(
             caseSensitive = false,
