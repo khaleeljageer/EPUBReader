@@ -200,6 +200,12 @@ Robolectric or instrumented test.
 3. **Library packages:** `com.jskaleel.epub.*` (for example `com.jskaleel.epub.core.reader`,
    `com.jskaleel.epub.feature.search`). The app keeps `com.example.sampleepub`.
 4. The two bundled Tamil EPUBs stay in `app/src/main/assets/` as debug samples until import lands in Phase 10.
+5. (Confirmed 2026-11-30) The bottom bar and Contents header show the **chapter title** instead of "Chapter N"
+   (numbering by TOC position counts prefaces and doesn't match the book's own numbers).
+6. (Confirmed 2026-11-30) **Tamil search keeps vowel signs**: diacritics are ignored except for Tamil, where vowel
+   signs are letters ("கல்" must not match "கால்").
+7. (Confirmed 2026-11-30) **Text selection uses ReadiumCSS's default light blue**; Readium's colour settings have no
+   alpha, so the spec's translucent accent can't be expressed.
 
 ## Status
 
