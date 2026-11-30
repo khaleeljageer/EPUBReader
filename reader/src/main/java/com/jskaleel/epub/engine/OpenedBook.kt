@@ -48,11 +48,7 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
     override fun chapterIndexAt(location: BookLocation): Int? {
         val info = location.info() ?: return null
         val current = readingOrderHrefs.indexOf(info.href).takeIf { it >= 0 } ?: return null
-        // The last TOC entry that starts in this or an earlier resource.
-        return tocReadingOrderIndex.indices.lastOrNull { i ->
-            val index = tocReadingOrderIndex[i]
-            index != null && index <= current
-        }
+        return chapterIndexFor(tocReadingOrderIndex, current)
     }
 
     override suspend fun positionCount(): Int = allPositions().size
@@ -99,4 +95,17 @@ internal class OpenedBook(override val book: Book, val publication: Publication)
     private companion object {
         const val PROGRESSION_EPSILON = 1e-6
     }
+}
+
+/**
+ * The TOC entry of the chapter that contains reading-order resource [current], given the resource each TOC entry
+ * points to ([tocResources], null for entries outside the reading order).
+ *
+ * It is the first entry of the latest resource at or before [current]. A chapter file is often followed in the TOC
+ * by entries for its own sections (`ch005.xhtml#why`, `ch005.xhtml#types`…); those must not be reported as the
+ * chapter for the whole file, so the first entry pointing into it (the chapter heading) wins.
+ */
+internal fun chapterIndexFor(tocResources: List<Int?>, current: Int): Int? {
+    val resource = tocResources.filterNotNull().filter { it <= current }.maxOrNull() ?: return null
+    return tocResources.indexOfFirst { it == resource }
 }
