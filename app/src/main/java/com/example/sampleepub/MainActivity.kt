@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIncoming(intent)
+        // Gets the reader ready while the library is on screen, so the first book opens faster.
+        EpubReader.prewarm(this)
         setContent {
             MaterialTheme {
                 LibraryRoute(viewModel)

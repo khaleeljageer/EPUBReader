@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -100,6 +101,10 @@ internal fun ReaderRoute(
 
             else -> {
                 var navigator by remember { mutableStateOf<ReaderNavigator?>(null) }
+                // Tells the system the reader is fully drawn once the first page is laid out, so the cold-open
+                // time shows up as "Fully drawn" in logcat and in Macrobenchmark, release builds included.
+                var firstPageShown by remember { mutableStateOf(false) }
+                ReportDrawnWhen { firstPageShown }
                 val scope = rememberCoroutineScope()
                 val context = LocalContext.current
                 val animated = remember(context) { Motion.animationsEnabled(context) }
@@ -202,7 +207,10 @@ internal fun ReaderRoute(
                         settings = currentSettings,
                         onNavigatorReady = { navigator = it },
                         onLocationChanged = viewModel::onLocationChanged,
-                        onPageChanged = viewModel::onPageChanged,
+                        onPageChanged = { page, count ->
+                            firstPageShown = true
+                            viewModel.onPageChanged(page, count)
+                        },
                         onTap = { x, width ->
                             // With the selection bar open, a tap on the page only closes it.
                             if (annotations.active.value != null) annotations.dismiss() else viewModel.onTap(x, width)

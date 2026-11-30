@@ -16,7 +16,7 @@ android {
     buildTypes {
         release {
             optimization {
-                enable = false
+                enable = true
             }
             // Sample app only: lets a release build be installed for performance checks.
             signingConfig = signingConfigs.getByName("debug")

@@ -3,6 +3,7 @@ package com.jskaleel.epub
 import android.content.Context
 import android.content.Intent
 import com.jskaleel.epub.engine.LibraryEntryPoint
+import com.jskaleel.epub.engine.navigator.WebViewWarmUp
 import com.jskaleel.epub.ui.EpubReaderActivity
 import dagger.hilt.android.EntryPointAccessors
 
@@ -27,6 +28,15 @@ public object EpubReader {
     /** The book list and import, for host apps that don't inject [EpubLibrary] with Hilt. */
     public fun library(context: Context): EpubLibrary =
         EntryPointAccessors.fromApplication(context.applicationContext, LibraryEntryPoint::class.java).epubLibrary()
+
+    /**
+     * Optional: prepares the reader so the first book opens faster (about 350 ms on a low-end phone). Call it from
+     * the screen that opens books, for example in `onCreate`; it waits until the main thread is idle and runs once
+     * per process. Must be called on the main thread.
+     */
+    public fun prewarm(context: Context) {
+        WebViewWarmUp.request(context)
+    }
 
     /** Opens the reader on top of the current screen. */
     public fun open(context: Context, config: EpubReaderConfig) {

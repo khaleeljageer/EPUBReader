@@ -361,6 +361,24 @@ Robolectric or instrumented test.
   Verified on device: library list, picker import → opens in the reader, no duplicate for the same book, a damaged
   file and an unreadable `file://` VIEW both show a message instead of crashing.
   Tests: DefaultEpubLibrary (import + metadata, duplicate import, failures, source round-trip, delete).
+- **Phase 11: in progress.**
+  - Done: reader typography always applied (publisherStyles off); wide tables kept in the column; book hidden from
+    TalkBack behind full-screen layers; Contents side panel at >= 840 dp; read-along scrolls to the sentence's line.
+  - Cold open (§12, < 1.5 s): the reader calls `reportFullyDrawn` on the first page, so release builds report it
+    ("Fully drawn" in logcat, Macrobenchmark). Measured from tapping a book in the sample library on a Galaxy A13
+    (Exynos 850, below mid-range), Android 14, release build:
+    | Build | First page |
+    |-------|------------|
+    | No R8, no warm-up | 1.9–2.4 s |
+    | + WebView warm-up in the reader | 1.75–2.2 s |
+    | + R8 | 1.5–1.95 s |
+    | + `EpubReader.prewarm` from the library screen | 1.13–1.66 s (median ~1.49 s) |
+    Breakdown: book open 0.1–0.35 s (background thread), Chromium start-up ~0.35 s (now moved before the tap),
+    Readium loading and laying out the chapter in the WebView 0.9–1.4 s (inside Readium; not changed).
+    `EpubReader.prewarm(context)` is new optional public API; the reader also warms up by itself when a host
+    doesn't call it. The sample app's release build now uses R8 (all screens checked on device).
+  - Left: baseline profile; swipe jank and settings-repaint measurements; Compose UI tests; visual comparison in
+    5 themes; tablet/TalkBack/read-along checks on device; §15 run on Android 10 with a real English EPUB.
 - **Phase-plan adjustments for the library shape:**
   - "Module" in the phases below means the matching package inside `:reader`.
   - Phase 3 handles `EpubSource.FromAsset` by copying the asset to the library's cache before Readium opens it.

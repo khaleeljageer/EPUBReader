@@ -10,6 +10,7 @@ import androidx.core.content.IntentCompat
 import androidx.fragment.app.FragmentActivity
 import com.jskaleel.epub.EpubReaderConfig
 import com.jskaleel.epub.engine.navigator.ReaderFragmentFactory
+import com.jskaleel.epub.engine.navigator.WebViewWarmUp
 import com.jskaleel.epub.engine.navigator.removeStaleNavigators
 import com.jskaleel.epub.feature.reader.PageKeyHost
 import com.jskaleel.epub.session.ReaderSession
@@ -38,6 +39,9 @@ internal class EpubReaderActivity :
         }
         supportFragmentManager.removeStaleNavigators()
         session.open(config)
+        // No-op when the host already called EpubReader.prewarm; otherwise overlaps Chromium start-up with
+        // the book opening on a background thread.
+        WebViewWarmUp.request(this)
         setContent {
             ReaderNavHost(onClose = ::finish)
         }
