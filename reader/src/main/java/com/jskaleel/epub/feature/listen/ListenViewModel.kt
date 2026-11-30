@@ -16,6 +16,7 @@ import com.jskaleel.epub.session.OpenState
 import com.jskaleel.epub.session.ReaderSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +73,9 @@ internal class ListenViewModel @Inject constructor(
 
     private var chapterHref: String? = null
 
+    /** The voices and the saved voice are known (the session must start with them: they pick the engine). */
+    private val settingsReady = CompletableDeferred<Unit>()
+
     init {
         viewModelScope.launch {
             val book = book.filterNotNull().first()
@@ -90,6 +94,7 @@ internal class ListenViewModel @Inject constructor(
             launch {
                 settingsRepository.ttsSettings(language ?: DEFAULT_LANGUAGE).collect { settings ->
                     _uiState.update { it.copy(settings = settings) }
+                    settingsReady.complete(Unit)
                 }
             }
             readAloud.state
@@ -114,6 +119,7 @@ internal class ListenViewModel @Inject constructor(
             val book = book.filterNotNull().first()
             val running = readAloud.state.value?.bookId == book.book.id
             if (running && from == null) return@launch
+            settingsReady.await()
             if (_uiState.value.voices.isEmpty() && _uiState.value.problem != null) return@launch
             val settings = _uiState.value.effectiveSettings()
             readAloud.start(book, from ?: session.currentLocation.value, settings)

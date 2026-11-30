@@ -109,6 +109,9 @@
     <string name="epub_voice_online">Online</string>
     <string name="epub_voice_offline">Offline</string>
     <string name="epub_voice_high_quality">High quality</string>
+    <string name="epub_voice_natural_female">Natural · Female</string>
+    <string name="epub_voice_natural_male">Natural · Male</string>
+    <string name="epub_voice_on_device_ai">On-device AI</string>
     <string name="epub_voice_needs_internet">Needs internet</string>
     <string name="epub_tts_missing_title">No %1$s voice installed</string>
     <string name="epub_tts_missing_body">Download the voice data in your device’s text-to-speech settings, then come back to listen.</string>

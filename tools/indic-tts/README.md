@@ -1,0 +1,100 @@
+# Natural Tamil voice (indic-tiny-tts) — feasibility
+
+Branch `indic-tts`. Model: [sulabhkatiyar/indic-tiny-tts-tamil](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil)
+(Matcha-style acoustic model + Vocos vocoder, 22.5 M params, 24 kHz, two voices: female/male; three ONNX graphs, 91 MB fp32).
+
+## What was built
+
+`reader/src/main/java/com/jskaleel/epub/engine/tts/indic/`
+
+| File | Role |
+|------|------|
+| `TamilTextFrontend` | Kotlin port of the model's text normaliser for Tamil: NFC, numbers (lakh/crore, fused thousands), decimals, `%`, `₹`, dates, punctuation map, vocabulary fit, chunking |
+| `IndicTtsModel` | ONNX Runtime pipeline: text encoder → durations/length regulation → 4 Euler steps of the flow decoder → Vocos → `Istft` |
+| `Istft` | Inverse STFT (radix-2 FFT, Hann, centre padding); the vocoder graph outputs a spectrum |
+| `IndicTtsEngine` | Readium `TtsEngine`: streaming `AudioTrack`, sentence prefetch, gapless joins |
+| `IndicTtsEngineProvider` | Readium `TtsEngineProvider` + `IndicTtsModelStore` (model folder, loads once) |
+
+`TtsController` picks the engine from the voice id (`indic:female` / `indic:male`); the Listen screen shows
+**Natural · Female / Male** after the system voices when the book is Tamil and the model is installed. Everything else
+(sentence highlight in the page, read-along, media notification, lock screen, speed, pitch, voice switch) is Readium's
+TTS navigator, unchanged.
+
+## Installing the model on a device (not bundled yet)
+
+```sh
+git clone https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil   # needs git-lfs; only config.json + onnx/ are used
+T=/data/local/tmp/indic-tiny-tts-tamil; P=com.example.sampleepub; D=no_backup/epub_reader/tts/indic-tiny-tts-tamil
+adb shell mkdir -p $T/onnx && adb push indic-tiny-tts-tamil/config.json $T/ && adb push indic-tiny-tts-tamil/onnx/*.onnx $T/onnx/
+adb shell chmod -R a+rX $T
+adb shell run-as $P mkdir -p $D/onnx && adb shell run-as $P cp $T/config.json $D/
+for g in text_encoder flow_decoder vocoder; do adb shell run-as $P cp $T/onnx/$g.onnx $D/onnx/; done
+```
+
+(`adb push` into `Android/data/<app>/files` does not work: on Samsung the app can't read files pushed there by the shell.)
+
+## Results (Galaxy A13, Exynos 850, 8 × Cortex-A55, **32-bit userspace**, Android 14)
+
+On-device benchmark (`IndicTtsDeviceBenchmark`, 34 s of Tamil speech, compute ÷ audio duration):
+
+| Threads | Flow steps | RTF |
+|--------:|-----------:|----:|
+| 2 | 4 | 1.11 |
+| 4 | 4 | 0.62 |
+| **6** | **4** | **0.50** |
+| 6 | 2 | 0.37 |
+| 8 | 4 | 0.78 |
+
+The default thread count is `cores − 2` in the range 2–6. Model load takes 1.4–2.0 s.
+
+Reading a normal (one file per chapter) Tamil EPUB in the app, at 6 threads and 4 steps:
+- Listen → first audio after about 6.7 s (1.8 s model load + 1.5 s first sentence).
+- After that, 12 of 13 sentences were prefetched and started 2–9 ms after Readium asked; 2 underruns in about 95 s.
+- Pause/resume 4 ms, next sentence 2 ms, voice or speed change 2.5 s (the sentence is re-synthesised), switching to and
+  from Google TTS works.
+- A whole-book single-XHTML EPUB (converted .docx, 1,639 sentences) needs about 18–25 s before reading starts. That
+  time goes to Readium parsing the resource, for Google TTS as well.
+
+Desktop (Ryzen 9 9900X, 1 thread): RTF 0.028.
+
+Correctness:
+- The Kotlin pipeline equals the Python ONNX runtime with the same noise: SNR 100 dB and 224 dB (`IndicTtsModelParityTest`).
+- Cardinals match the reference frontend for 2,461 / 2,461 numbers.
+- Whole sentences: 95.5 % of 1,500 sentences from the bundled Tamil books are identical (`TamilTextFrontendTest`).
+  Almost all of the misses are **English words in Tamil text**: the reference transliterates them with a lexicon, and the
+  port spells ≤5-letter all-caps acronyms and skips other Latin words.
+
+Size options (log-spectrogram distance against fp32; for scale, two fp32 runs with different noise differ by 4.6 dB):
+
+| Variant | Size | Phone RTF | Δ |
+|---------|-----:|----------:|--:|
+| fp32 (shipped config) | 91 MB | 0.50–0.54 | — |
+| int8 vocoder only | 50 MB | 0.50 | 2.4 dB |
+| int8 all graphs | 24 MB | 0.70 (slower on 32-bit ARM) | 6.4 dB |
+| fp32, 2 flow steps | 91 MB | 0.37 | 3.0 dB |
+
+## Open items before shipping
+
+1. **Model delivery**: 91 MB (or 50 MB with an int8 vocoder). Use a download on first use (Play Asset Delivery or a
+   plain download into `noBackupFilesDir`), not the APK.
+2. **APK size**: `onnxruntime-android` adds 26 MB (armeabi-v7a) / 36 MB (arm64) of native code per ABI. Use ABI splits
+   or app bundles, or a minimal ORT build with only these graphs' operators.
+3. **Telemetry**: ORT 1.32's AAR adds `INTERNET` and a telemetry `ContentProvider`. The reader removes the provider. Host
+   apps that are offline should also remove `INTERNET` (the sample app does).
+4. **Licences**: acoustic weights CC-BY-4.0 (attribute the model and the AI4Bharat Rasa dataset), Vocos MIT, frontend
+   and runtime code MIT (the Kotlin port derives from it). Put the notices in `assets/epub_reader/licenses/`.
+5. **Latin text**: port the transliteration reader (`textnorm/latin.py` + `ta` lexicon) or keep skipping English words.
+6. **Highlight timing**: Readium moves the highlight when a sentence is requested. With prefetch the request happens
+   ≤150 ms before the previous sentence ends, so the highlight stays in step. The model's per-character durations
+   could also drive word-level highlighting (`onRange`).
+7. **Pitch** is applied through `AudioTrack` playback parameters (time-stretch), not by the model.
+
+## Reproducing
+
+- `python goldens.py <model> <out> <tamil epubs…>` regenerates `reader/src/test/resources/indic_tts/`.
+- `python parity.py <model> <out>`, then
+  `./gradlew :reader:testDebugUnitTest --tests '*IndicTtsModelParityTest*' -Pindic.model.dir=<model> -Pindic.parity.dir=<out>`.
+- `python quantize.py <model> <out>` writes the int8 variants.
+- The device benchmark needs the model in the **test** app (`com.jskaleel.epub.test`, same `run-as` steps). Run
+  `adb shell am instrument -w -e class com.jskaleel.epub.engine.tts.indic.IndicTtsDeviceBenchmark [-e threads 4,6] [-e steps 4,2] [-e model <folder>] com.jskaleel.epub.test/androidx.test.runner.AndroidJUnitRunner`
+  and read the results from logcat tag `IndicTtsBench`.

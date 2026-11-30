@@ -8,6 +8,10 @@ import com.jskaleel.epub.engine.OpenedBook
 import com.jskaleel.epub.engine.ReadableBook
 import com.jskaleel.epub.engine.toBookLocation
 import com.jskaleel.epub.engine.toLocator
+import com.jskaleel.epub.engine.tts.indic.IndicTtsEngine
+import com.jskaleel.epub.engine.tts.indic.IndicTtsEngineProvider
+import com.jskaleel.epub.engine.tts.indic.IndicTtsModelStore
+import com.jskaleel.epub.engine.tts.indic.IndicTtsPreferences
 import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.TtsSettings
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -22,8 +26,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import org.readium.navigator.media.tts.AndroidTtsNavigator
-import org.readium.navigator.media.tts.AndroidTtsNavigatorFactory
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.readium.navigator.media.tts.TtsNavigator
 import org.readium.navigator.media.tts.TtsNavigatorFactory
 import org.readium.navigator.media.tts.android.AndroidTtsEngine
@@ -36,11 +41,23 @@ import org.readium.r2.shared.util.tokenizer.DefaultTextContentTokenizer
 import org.readium.r2.shared.util.tokenizer.TextUnit
 import timber.log.Timber
 
-/** Readium's TTS navigator behind [ReadAloud]; [player] is published by [ReaderMediaService]. */
+/**
+ * Readium's TTS navigator behind [ReadAloud]; [player] is published by [ReaderMediaService]. The navigator runs on
+ * Android's TextToSpeech, or on the on-device natural voice ([IndicTtsEngineProvider]) when an `indic:` voice is
+ * chosen.
+ */
 @Singleton
-internal class TtsController @Inject constructor(@ApplicationContext private val context: Context) : ReadAloud {
+internal class TtsController @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val naturalVoices: IndicTtsModelStore,
+) : ReadAloud {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var navigator: AndroidTtsNavigator? = null
+    private var navigator: TtsNavigator<*, *, *, *>? = null
+
+    /** Submits [TtsSettings] to [navigator] in its engine's preference type. */
+    private var submit: (TtsSettings) -> Unit = {}
+    private var openedBook: OpenedBook? = null
+    private var natural = false
     private var sessionJob: Job? = null
     private var language: Language? = null
 
@@ -56,20 +73,31 @@ internal class TtsController @Inject constructor(@ApplicationContext private val
         stop()
         val opened = book as OpenedBook
         language = opened.book.language?.let(::Language)
-        val factory: AndroidTtsNavigatorFactory? =
-            TtsNavigatorFactory(context.applicationContext as Application, opened.publication)
-        if (factory == null) {
-            _state.value = TtsState(opened.book.id, isPlaying = false, problem = TtsProblem.Failed(null))
-            return
+        val application = context.applicationContext as Application
+        val listener = object : TtsNavigator.Listener {
+            override fun onStopRequested() = stop()
         }
-        val result = factory.createNavigator(
-            listener = object : TtsNavigator.Listener {
-                override fun onStopRequested() = stop()
-            },
-            initialLocator = from?.toLocator(),
-            initialPreferences = settings.toPreferences(),
-        )
+        val result: Try<TtsNavigator<*, *, *, *>, TtsNavigatorFactory.Error>? = if (settings.isNatural()) {
+            // The natural voice model is Tamil only; books without dc:language are detected as Tamil upstream.
+            val lang = language ?: Language("ta")
+            TtsNavigatorFactory(
+                application,
+                opened.publication,
+                IndicTtsEngineProvider(naturalVoices, lang, ::upcoming),
+            )
+                ?.createNavigator(listener, from?.toLocator(), settings.toIndicPreferences())
+                ?.onSuccess { nav -> submit = { nav.submitPreferences(it.toIndicPreferences()) } }
+        } else {
+            TtsNavigatorFactory(application, opened.publication)
+                ?.createNavigator(listener, from?.toLocator(), settings.toPreferences())
+                ?.onSuccess { nav -> submit = { nav.submitPreferences(it.toPreferences()) } }
+        }
         val created = when (result) {
+            null -> {
+                _state.value = TtsState(opened.book.id, isPlaying = false, problem = TtsProblem.Failed(null))
+                return
+            }
+
             is Try.Success -> result.value
 
             is Try.Failure -> {
@@ -80,6 +108,8 @@ internal class TtsController @Inject constructor(@ApplicationContext private val
             }
         }
         navigator = created
+        openedBook = opened
+        natural = settings.isNatural()
         _state.value = TtsState(opened.book.id, isPlaying = false)
         sessionJob = scope.launch {
             combine(created.playback, created.location) { playback, location -> playback to location }
@@ -140,7 +170,18 @@ internal class TtsController @Inject constructor(@ApplicationContext private val
 
     override fun apply(settings: TtsSettings, restartSentence: Boolean) {
         val nav = navigator ?: return
-        nav.submitPreferences(settings.toPreferences())
+        if (settings.isNatural() != natural) {
+            // Another engine: a new session from the sentence being spoken.
+            val opened = openedBook ?: return
+            val at = nav.location.value.utteranceLocator.toBookLocation()
+            val playing = nav.playback.value.playWhenReady
+            scope.launch {
+                start(opened, at, settings)
+                if (!playing) pause()
+            }
+            return
+        }
+        submit(settings)
         if (restartSentence && nav.playback.value.playWhenReady) {
             // Re-speak the current sentence so a new voice, speed or pitch is heard immediately.
             nav.go(nav.location.value.utteranceLocator)
@@ -176,19 +217,113 @@ internal class TtsController @Inject constructor(@ApplicationContext private val
         return paragraphs
     }
 
+    /**
+     * Read-ahead for the natural voice's prefetch: one content iterator kept across calls (creating one parses the
+     * whole resource, which is slow for big single-file books), and the sentences read from it but not spoken yet.
+     */
+    private var lookahead: Content.Iterator? = null
+    private val ahead = ArrayDeque<String>()
+    private val lookaheadMutex = Mutex()
+
+    /** Set by [stop] (main thread); the read-ahead is dropped under [lookaheadMutex] on the next call. */
+    @Volatile
+    private var resetLookahead = false
+
+    /**
+     * The (up to [PREFETCH_SENTENCES]) sentences after [utterance], split the way Readium splits utterances.
+     * Empty when [utterance] can't be found near the read-ahead position (the next call starts over from there).
+     */
+    private suspend fun upcoming(utterance: String): List<String> = lookaheadMutex.withLock {
+        if (resetLookahead) {
+            resetLookahead = false
+            lookahead = null
+            ahead.clear()
+        }
+        val key = IndicTtsEngine.normalizeKey(utterance)
+        val start = withContext(Dispatchers.Main) {
+            val nav = navigator ?: return@withContext null
+            val book = openedBook ?: return@withContext null
+            book to nav.location.value.utteranceLocator
+        } ?: return emptyList()
+        val tokenizer = DefaultTextContentTokenizer(TextUnit.Sentence, language)
+
+        suspend fun readMore(): Boolean {
+            val iterator = lookahead ?: return false
+            var elements = 0
+            while (elements++ < MAX_ELEMENTS && iterator.hasNext()) {
+                val text = iterator.next() as? Content.TextElement ?: continue
+                for (segment in text.segments) {
+                    for (range in tokenizer.tokenize(segment.text)) {
+                        IndicTtsEngine.normalizeKey(segment.text.substring(range)).takeIf {
+                            it.isNotEmpty()
+                        }?.let(ahead::add)
+                    }
+                }
+                return true
+            }
+            return false
+        }
+
+        suspend fun seek(): Boolean {
+            while (true) {
+                val index = ahead.indexOf(key)
+                if (index >= 0) {
+                    repeat(index + 1) { ahead.removeFirst() }
+                    return true
+                }
+                if (ahead.size > MAX_AHEAD || !readMore()) return false
+            }
+        }
+
+        if (lookahead == null || !seek()) {
+            // Start over at the utterance being spoken (one parse of its resource).
+            ahead.clear()
+            lookahead = start.first.publication.content(start.second)?.iterator()
+            if (!seek()) {
+                Timber.d("indic-tts upcoming: [%s] not found", key.take(30))
+                lookahead = null
+                return emptyList()
+            }
+        }
+        while (ahead.size < PREFETCH_SENTENCES) {
+            if (!readMore()) break
+        }
+        ahead.take(PREFETCH_SENTENCES)
+    }
+
     override fun stop() {
+        resetLookahead = true
         sessionJob?.cancel()
         sessionJob = null
         _player.value = null
         navigator?.close()
         navigator = null
+        openedBook = null
         _state.value = null
     }
+
+    private fun TtsSettings.isNatural() = voiceId?.startsWith(NATURAL_PREFIX) == true
+
+    private fun TtsSettings.toIndicPreferences() = IndicTtsPreferences(
+        language = language,
+        speed = speed,
+        pitch = pitch,
+        voice = voiceId?.removePrefix(NATURAL_PREFIX),
+    )
 
     private fun TtsSettings.toPreferences() = AndroidTtsPreferences(
         language = language,
         pitch = pitch,
         speed = speed,
-        voices = voiceId?.let { id -> language?.let { mapOf(it to AndroidTtsEngine.Voice.Id(id)) } }.orEmpty(),
+        voices = voiceId?.takeUnless { isNatural() }
+            ?.let { id -> language?.let { mapOf(it to AndroidTtsEngine.Voice.Id(id)) } }.orEmpty(),
     )
+
+    companion object {
+        /** Voice ids of the on-device natural voices: `indic:female`, `indic:male`. */
+        const val NATURAL_PREFIX = "indic:"
+        private const val PREFETCH_SENTENCES = 3
+        private const val MAX_ELEMENTS = 12
+        private const val MAX_AHEAD = 200
+    }
 }

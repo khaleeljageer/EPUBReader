@@ -410,8 +410,19 @@ private fun Voices(state: ListenUiState, onVoice: (VoiceOption) -> Unit) {
 }
 
 @Composable
+private fun voiceName(option: VoiceOption): String = when {
+    !option.voice.isNatural -> stringResource(R.string.epub_voice_number, option.number)
+
+    option.voice.id.endsWith(
+        "male",
+    ) && !option.voice.id.endsWith("female") -> stringResource(R.string.epub_voice_natural_male)
+
+    else -> stringResource(R.string.epub_voice_natural_female)
+}
+
+@Composable
 private fun voiceSummary(languageName: String, option: VoiceOption): String {
-    val name = stringResource(R.string.epub_voice_number, option.number)
+    val name = voiceName(option)
     val where =
         stringResource(if (option.voice.requiresNetwork) R.string.epub_voice_online else R.string.epub_voice_offline)
     return listOf(languageName, "$name ($where)").filter { it.isNotBlank() }.joinToString(" · ")
@@ -425,7 +436,11 @@ private fun VoiceCard(option: VoiceOption, selected: Boolean, onClick: () -> Uni
         !option.enabled -> stringResource(R.string.epub_voice_needs_internet)
 
         else -> listOfNotNull(
-            stringResource(R.string.epub_voice_high_quality).takeIf { option.voice.isHighQuality },
+            stringResource(R.string.epub_voice_on_device_ai).takeIf { option.voice.isNatural },
+            stringResource(R.string.epub_voice_high_quality).takeIf {
+                option.voice.isHighQuality &&
+                    !option.voice.isNatural
+            },
             stringResource(
                 if (option.voice.requiresNetwork) R.string.epub_voice_online else R.string.epub_voice_offline,
             ),
@@ -447,7 +462,7 @@ private fun VoiceCard(option: VoiceOption, selected: Boolean, onClick: () -> Uni
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.epub_voice_number, option.number),
+                voiceName(option),
                 style = ReaderTheme.typography.settingLabel,
                 color = if (option.enabled) colors.text else colors.muted,
             )

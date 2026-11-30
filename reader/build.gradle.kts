@@ -67,6 +67,22 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.timber)
+
+    // Natural Tamil voice (feasibility): indic-tiny-tts ONNX graphs, see engine/tts/indic.
+    implementation(libs.onnxruntime.android)
+    testImplementation(libs.onnxruntime.jvm)
+}
+
+// JVM unit tests run the model with the desktop ONNX Runtime; the Android AAR's classes would shadow it.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "com.microsoft.onnxruntime", module = "onnxruntime-android")
+}
+
+// Opt-in parity test against the Python runtime (IndicTtsModelParityTest): -Pindic.model.dir=… -Pindic.parity.dir=…
+tasks.withType<Test>().configureEach {
+    listOf("indic.model.dir", "indic.parity.dir").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
 }
 
 publishing {
