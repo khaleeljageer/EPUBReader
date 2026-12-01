@@ -6,7 +6,12 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
     alias(libs.plugins.baselineprofile)
+    `maven-publish`
 }
+
+// Maven coordinates: com.jskaleel.epub:reader:<version>. Publish with `./gradlew :reader:publishToMavenLocal`.
+group = "com.jskaleel.epub"
+version = providers.gradleProperty("epubReaderVersion").get()
 
 android {
     namespace = "com.jskaleel.epub"
@@ -15,6 +20,12 @@ android {
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
     }
 }
 
@@ -56,4 +67,17 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.coil.compose)
     implementation(libs.timber)
+}
+
+publishing {
+    publications {
+        register<MavenPublication>("release") {
+            artifactId = "reader"
+            afterEvaluate { from(components["release"]) }
+            pom {
+                name.set("Epub Reader")
+                description.set("Android EPUB reader library (Readium + Jetpack Compose) with Tamil support.")
+            }
+        }
+    }
 }
