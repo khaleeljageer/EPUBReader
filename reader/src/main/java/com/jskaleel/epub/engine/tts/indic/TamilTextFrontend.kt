@@ -7,16 +7,21 @@ import java.text.Normalizer
  *
  * A Kotlin port of the parts of the model's Python frontend (`textnorm.normalize_for_inference`, MIT) that matter for
  * Tamil books: NFC, cardinal and decimal numbers in Tamil words (lakh/crore, fused thousands), `%` and `₹`, the
- * pause-like punctuation map and the vocabulary fit. Latin text is only partly handled: short all-caps acronyms are
- * spelled out letter by letter and other Latin words are skipped (Python transliterates them with a lexicon).
+ * pause-like punctuation map and the vocabulary fit. English (Latin-script) words are read in Tamil script by
+ * [latin] (the reference "translit" reading); without it, short all-caps acronyms are spelled and other Latin words
+ * are skipped.
  */
-internal class TamilTextFrontend(private val vocab: Set<Char>) {
+internal class TamilTextFrontend(private val vocab: Set<Char>, private val latin: TamilLatinReader? = null) {
 
     fun normalize(text: String): String {
         var s = Normalizer.normalize(text, Normalizer.Form.NFC).replace("\u200C", "").replace("\u200D", "")
+        s = BY_SIGN.replace(s, " × ")
+        if (latin != null) s = latin.read(WHITESPACE.replace(s, " "))
         for ((from, to) in PUNCTUATION) s = s.replace(from, to)
         s = DATE.replace(s) { m -> readDate(m) ?: m.value }
         s = SLASH.replace(s, " அல்லது ")
+        for ((symbol, word) in SYMBOLS) s = s.replace(symbol, word)
+        s = MARKUP.replace(s, " ")
         s = NUMBER.replace(s) { m -> readNumber(m) }
         s = LATIN_WORD.replace(s) { m -> readLatin(m.value) }
         return fitVocab(s)
@@ -104,6 +109,19 @@ internal class TamilTextFrontend(private val vocab: Set<Char>) {
         /** Rewrites the reference frontend applies before fitting the vocabulary. */
         private val PUNCTUATION = listOf("…" to ".", "—" to "-", "«" to "\"", "»" to "\"")
         private val SLASH = Regex("\\s*/\\s*")
+
+        /** 20x1, 8 X 10: "by" (read as ×). */
+        private val BY_SIGN = Regex("(?<=\\d)\\s*[xX×]\\s*(?=\\d)")
+
+        /** Symbols the reference cleaner reads as words; `=` and markup are removed. */
+        private val SYMBOLS = listOf(
+            "&" to " அண்ட் ",
+            "+" to " பிளஸ் ",
+            "×" to " பை ",
+            "@" to " அட் த ரேட் ",
+            "=" to " ",
+        )
+        private val MARKUP = Regex("[<>_*#~^{}\\\\`]")
 
         private val DATE = Regex("(?<![\\d.])(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4}|\\d{2})(?!\\d)")
         private val MONTHS =

@@ -56,7 +56,10 @@ internal class IndicTtsModelStore @Inject constructor(@ApplicationContext privat
         model ?: withContext(Dispatchers.IO) {
             if (bundled) installFromAssets()
             val started = System.nanoTime()
-            IndicTtsModel(dir).also {
+            val latin = runCatching { context.assets.open(TamilLatinReader.ASSET).use(TamilLatinReader::load) }
+                .onFailure { Timber.w(it, "indic-tts: no Latin lexicon, English words will be skipped") }
+                .getOrNull()
+            IndicTtsModel(dir, latin = latin).also {
                 Timber.i("indic-tts model loaded in %d ms", (System.nanoTime() - started) / 1_000_000)
             }
         }.also { model = it }

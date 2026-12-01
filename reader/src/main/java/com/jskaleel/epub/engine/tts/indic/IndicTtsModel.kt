@@ -31,6 +31,8 @@ internal class IndicTtsModel(
     threads: Int = DEFAULT_THREADS,
     /** Euler steps of the flow decoder; null = the model's own (4). Fewer is faster and rougher. */
     timesteps: Int? = null,
+    /** Reads English words in Tamil script; null skips them. */
+    latin: TamilLatinReader? = null,
 ) : Closeable {
     private val config: JsonObject = Json.parseToJsonElement(File(dir, "config.json").readText()).jsonObject
 
@@ -65,7 +67,7 @@ internal class IndicTtsModel(
         symbols = buildMap {
             list.forEachIndexed { i, s -> if (s.startsWith("c:") && s.length == 3) put(s[2], i.toLong()) }
         }
-        frontend = TamilTextFrontend(symbols.keys)
+        frontend = TamilTextFrontend(symbols.keys, latin)
         val ids = config.getValue("ids").jsonObject
         languageId = ids.getValue("language").jsonPrimitive.int.toLong()
         speakerRows = ids.getValue("speakers").jsonObject.mapValues { it.value.jsonPrimitive.int.toLong() }

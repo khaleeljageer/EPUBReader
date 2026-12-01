@@ -9,7 +9,7 @@ import org.junit.Test
  * the bundled Tamil EPUBs into `test/resources/indic_tts/`.
  */
 class TamilTextFrontendTest {
-    private val frontend = TamilTextFrontend(VOCAB)
+    private val frontend = TamilTextFrontend(VOCAB, LATIN)
 
     @Test
     fun cardinalsMatchTheReference() {
@@ -50,10 +50,50 @@ class TamilTextFrontendTest {
         val percent = "%.1f".format(rate * 100)
         println("Tamil frontend: ${rows.size - misses.size}/${rows.size} sentences identical ($percent %)")
         println("  mismatches with Latin text: $latin, without: ${misses.size - latin}")
-        misses.filter { (raw, _) -> raw.none { it in 'A'..'Z' || it in 'a'..'z' } }.take(15).forEach { (raw, want) ->
+        misses.take(15).forEach { (raw, want) ->
             println("  IN  $raw\n  PY  $want\n  KT  ${frontend.normalize(raw)}")
         }
-        assertTrue("agreement fell to $rate", rate >= 0.95)
+        assertTrue("agreement fell to $rate", rate >= 0.99)
+    }
+
+    /** Sentences with English words: the reference reads them in Tamil script, and so must the port. */
+    @Test
+    fun englishWordsAreReadLikeTheReference() {
+        val rows = tsv("corpus.tsv").filter { (raw, _) -> raw.any { it in 'A'..'Z' || it in 'a'..'z' } }
+        val same = rows.count { (raw, want) -> frontend.normalize(raw) == want }
+        println("Latin sentences: $same/${rows.size} identical")
+        assertEquals("Latin sentences that differ from the reference", rows.size, same)
+        rows.forEach { (raw, _) ->
+            val out = frontend.normalize(raw)
+            assertTrue("Latin left in: $out", out.none { it in 'A'..'Z' || it in 'a'..'z' })
+        }
+    }
+
+    @Test
+    fun mixedTamilEnglishParagraph() {
+        assertEquals(
+            "ஆனால் இட் துறையில் மட்டும்",
+            frontend.normalize("ஆனால் IT துறையில் மட்டும்"),
+        )
+        assertEquals(
+            "உரிமை கணக்காயர்களால் (சார்ட்டர்ட் அகௌன்டன்ட்ஸ்) தணிக்கை",
+            frontend.normalize("உரிமை கணக்காயர்களால் (Chartered Accountants) தணிக்கை"),
+        )
+        assertEquals(
+            "ஆர் டாட் பலனிஸ்வமீ ஒன்று அட் ஜிமெயில் டாட் காம்",
+            frontend.normalize("r.palaniswamy1@gmail.com"),
+        )
+    }
+
+    /** The rule fallback and letter names against the Python reference (`latin_rules.tsv`). */
+    @Test
+    fun latinRulesMatchTheReference() {
+        val rows = javaClass.classLoader!!.getResource("indic_tts/latin_rules.tsv")!!.readText().lineSequence()
+            .filter { it.isNotEmpty() }.map { it.split('\t') }.toList()
+        val wrongRules = rows.filter { TamilLatinRules.translit(it[0]) != it[1] }
+        assertEquals("rule mismatches: ${wrongRules.take(5)}", emptyList<List<String>>(), wrongRules)
+        val wrongLetters = rows.filter { TamilLatinReader.spellLetters(it[0]) != it[2] }
+        assertEquals("letter mismatches: ${wrongLetters.take(5)}", emptyList<List<String>>(), wrongLetters)
     }
 
     private fun tsv(name: String): List<Pair<String, String>> =
@@ -63,6 +103,10 @@ class TamilTextFrontendTest {
             .toList()
 
     private companion object {
+        /** Unit tests run in the module directory. */
+        val LATIN: TamilLatinReader =
+            java.io.File("src/main/assets/${TamilLatinReader.ASSET}").inputStream().use(TamilLatinReader::load)
+
         /** The model's character vocabulary (config.json `vocab.symbols`, without the "c:" prefix). */
         val VOCAB: Set<Char> = (
             " !\"'(),-.:;?ஃஅஆஇஈஉஊஎஏஐஒஓஔகஙசஜஞடணதநனபமயரறலளழவஶஷஸஹாிீுூெேைொோௌ்–‘’“”…"

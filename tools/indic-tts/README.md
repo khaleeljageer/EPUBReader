@@ -9,7 +9,8 @@ Branch `indic-tts`. Model: [sulabhkatiyar/indic-tiny-tts-tamil](https://huggingf
 
 | File | Role |
 |------|------|
-| `TamilTextFrontend` | Kotlin port of the model's text normaliser for Tamil: NFC, numbers (lakh/crore, fused thousands), decimals, `%`, `₹`, dates, punctuation map, vocabulary fit, chunking |
+| `TamilTextFrontend` | Kotlin port of the model's text normaliser for Tamil: NFC, numbers (lakh/crore, fused thousands), decimals, `%`, `₹`, dates, symbols read as words (`&`, `+`, `@`, `20x1`), punctuation map, vocabulary fit, chunking |
+| `TamilLatinReader` | Port of the reference Latin reader (`textnorm.latin`, translit-1.2) for Tamil: English words in Tamil text are read in Tamil script from the frozen lexicon (`assets/epub_reader/tts/latin_ta.tsv`, 13 k words), acronyms spelled, URLs/e-mails read, rule-based fallback for other words |
 | `IndicTtsModel` | ONNX Runtime pipeline: text encoder → durations/length regulation → 4 Euler steps of the flow decoder → Vocos → `Istft` |
 | `Istft` | Inverse STFT (radix-2 FFT, Hann, centre padding); the vocoder graph outputs a spectrum |
 | `IndicTtsEngine` | Readium `TtsEngine`: streaming `AudioTrack`, sentence prefetch, gapless joins |
@@ -82,9 +83,9 @@ Desktop (Ryzen 9 9900X, 1 thread): RTF 0.028.
 Correctness:
 - The Kotlin pipeline equals the Python ONNX runtime with the same noise: SNR 100 dB and 224 dB (`IndicTtsModelParityTest`).
 - Cardinals match the reference frontend for 2,461 / 2,461 numbers.
-- Whole sentences: 95.5 % of 1,500 sentences from the bundled Tamil books are identical (`TamilTextFrontendTest`).
-  Almost all of the misses are **English words in Tamil text**: the reference transliterates them with a lexicon, and the
-  port spells ≤5-letter all-caps acronyms and skips other Latin words.
+- Whole sentences: 99.9 % of 1,500 sentences from the bundled Tamil books are identical (`TamilTextFrontendTest`),
+  including all 65 sentences with English words in them (95.5 % before the Latin reader, when English words were
+  skipped). The rule fallback and letter names match the reference for 3,020 words (`latin_rules.tsv`).
 
 Size options (log-spectrogram distance against fp32; for scale, two fp32 runs with different noise differ by 4.6 dB):
 
@@ -105,7 +106,9 @@ Size options (log-spectrogram distance against fp32; for scale, two fp32 runs wi
    apps that are offline should also remove `INTERNET` (the sample app does).
 4. **Licences**: acoustic weights CC-BY-4.0 (attribute the model and the AI4Bharat Rasa dataset), Vocos MIT, frontend
    and runtime code MIT (the Kotlin port derives from it). Put the notices in `assets/epub_reader/licenses/`.
-5. **Latin text**: port the transliteration reader (`textnorm/latin.py` + `ta` lexicon) or keep skipping English words.
+5. **Latin text**: done (`TamilLatinReader`). English words are spoken with the Tamil voice's accent, from the
+   lexicon; words outside it use the approximate rule fallback. Lexicon licences (IndicXlit MIT, CMUdict BSD-style) are
+   in `assets/epub_reader/licenses/indic-tts-translit-NOTICE.txt`.
 6. **Highlight timing**: Readium moves the highlight when a sentence is requested. With prefetch the request happens
    ≤150 ms before the previous sentence ends, so the highlight stays in step. The model's per-character durations
    could also drive word-level highlighting (`onRange`).
@@ -114,6 +117,9 @@ Size options (log-spectrogram distance against fp32; for scale, two fp32 runs wi
 ## Reproducing
 
 - `python goldens.py <model> <out> <tamil epubs…>` regenerates `reader/src/test/resources/indic_tts/`.
+- `python latin_rules.py <model> reader/src/test/resources/indic_tts/latin_rules.tsv /usr/share/dict/words` regenerates
+  the Latin rule goldens.
+- `latin_ta.tsv` is the model's `indic_tiny_tts/textnorm/_translit/lexicon/ta.tsv.gz` (a Git LFS file), unzipped.
 - `python parity.py <model> <out>`, then
   `./gradlew :reader:testDebugUnitTest --tests '*IndicTtsModelParityTest*' -Pindic.model.dir=<model> -Pindic.parity.dir=<out>`.
 - `python quantize.py <model> <out>` writes the int8 variants.
