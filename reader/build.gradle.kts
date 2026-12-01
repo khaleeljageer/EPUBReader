@@ -1,3 +1,6 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
 plugins {
     alias(libs.plugins.epub.android.library)
     alias(libs.plugins.epub.android.compose)
@@ -25,6 +28,78 @@ android {
     publishing {
         singleVariant("release") {
             withSourcesJar()
+        }
+    }
+}
+
+// ---- Natural Tamil voice bundled into the AAR (decided at build/publish time, see gradle.properties) ----
+
+/** The voices the model was trained with (keys of `voices` in its config.json). */
+val knownNaturalVoices = listOf("female", "male")
+val naturalVoices: List<String> = providers.gradleProperty("epubReader.naturalVoices").orElse("none").get()
+    .split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() && it != "none" }.distinct()
+naturalVoices.filterNot { it in knownNaturalVoices }.takeIf { it.isNotEmpty() }?.let {
+    throw GradleException("epubReader.naturalVoices: unknown voice(s) $it; use any of $knownNaturalVoices, or none")
+}
+val naturalVoiceModelDir: File = rootProject.file(
+    providers.gradleProperty("epubReader.naturalVoiceModelDir").orElse("tts-models/indic-tiny-tts-tamil").get(),
+)
+val bundleNaturalVoice = naturalVoices.isNotEmpty()
+if (bundleNaturalVoice && !naturalVoiceModelDir.isDirectory) {
+    logger.warn("epub reader: no model at $naturalVoiceModelDir, the natural voices are not bundled (publishing fails)")
+}
+
+/**
+ * Copies the model into the AAR's assets (`epub_reader/tts/indic-tiny-tts-tamil`), keeping only the chosen voices in
+ * config.json so the reader offers just those.
+ */
+abstract class BundleNaturalVoiceTask : DefaultTask() {
+    @get:InputDirectory
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val modelDir: DirectoryProperty
+
+    @get:Input
+    abstract val voices: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val out = outputDir.get().asFile.apply { deleteRecursively() }
+        val source = modelDir.orNull?.asFile?.takeIf { it.isDirectory } ?: return
+        val target = File(out, "epub_reader/tts/indic-tiny-tts-tamil").apply { mkdirs() }
+        val graphs = listOf("text_encoder", "flow_decoder", "vocoder").map { File(source, "onnx/$it.onnx") }
+        graphs.filterNot { it.isFile }.takeIf { it.isNotEmpty() }?.let { throw GradleException("missing $it") }
+        graphs.forEach { it.copyTo(File(target, "onnx/${it.name}")) }
+
+        @Suppress("UNCHECKED_CAST")
+        val config = JsonSlurper().parse(File(source, "config.json")) as MutableMap<String, Any?>
+        val modelVoices = config["voices"] as Map<String, Any?>
+        val wanted = voices.get()
+        wanted.filterNot { it in modelVoices }.takeIf { it.isNotEmpty() }?.let {
+            throw GradleException("the model at $source has no voice(s) $it (it has ${modelVoices.keys})")
+        }
+        config["voices"] = modelVoices.filterKeys { it in wanted }
+        if (config["default_voice"] !in wanted) config["default_voice"] = wanted.first()
+        File(target, "config.json").writeText(JsonOutput.prettyPrint(JsonOutput.toJson(config)))
+    }
+}
+
+val bundleNaturalVoiceTask = tasks.register<BundleNaturalVoiceTask>("bundleNaturalVoice") {
+    if (naturalVoiceModelDir.isDirectory) modelDir.set(naturalVoiceModelDir)
+    voices.set(naturalVoices)
+    outputDir.set(layout.buildDirectory.dir("generated/epubNaturalVoice"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        if (bundleNaturalVoice) {
+            variant.sources.assets?.addGeneratedSourceDirectory(
+                bundleNaturalVoiceTask,
+                BundleNaturalVoiceTask::outputDir,
+            )
         }
     }
 }
@@ -69,7 +144,8 @@ dependencies {
     implementation(libs.timber)
 
     // Natural Tamil voice (feasibility): indic-tiny-tts ONNX graphs, see engine/tts/indic.
-    implementation(libs.onnxruntime.android)
+    // Without bundled voices the runtime is left out of the AAR's dependencies (the engine then reports no natural voice).
+    if (bundleNaturalVoice) implementation(libs.onnxruntime.android) else compileOnly(libs.onnxruntime.android)
     testImplementation(libs.onnxruntime.jvm)
 }
 
@@ -82,6 +158,15 @@ configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configu
 tasks.withType<Test>().configureEach {
     listOf("indic.model.dir", "indic.parity.dir").forEach { key ->
         providers.gradleProperty(key).orNull?.let { systemProperty(key, it) }
+    }
+}
+
+// A published AAR must contain the voices it was configured with. The message is built here, as a local, because a
+// task action that reads script-level values captures the script, which the configuration cache can't store.
+if (bundleNaturalVoice && !naturalVoiceModelDir.isDirectory) {
+    val error = "epubReader.naturalVoices is set but there is no model at ${naturalVoiceModelDir.path}"
+    tasks.matching { it.name.startsWith("publish") }.configureEach {
+        doFirst { throw GradleException(error) }
     }
 }
 

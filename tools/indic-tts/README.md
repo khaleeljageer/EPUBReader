@@ -21,24 +21,47 @@ Branch `indic-tts`. Model: [sulabhkatiyar/indic-tiny-tts-tamil](https://huggingf
 (sentence highlight in the page, read-along, media notification, lock screen, speed, pitch, voice switch) is Readium's
 TTS navigator, unchanged.
 
-## Bundling the model in the APK
+## Bundling the model in the library (choose before publishing)
 
-The sample app bundles the model when the folder is present at
-`app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/` (`config.json` + `onnx/*.onnx`; git-ignored). It ships
-the **int8 vocoder** (`quantize_dynamic`, QInt8 weights; 54 → 13.7 MB) with fp32 text encoder and flow decoder:
-50 MB in all.
-`.onnx` assets are stored uncompressed. On first Listen with a natural voice, `IndicTtsModelStore` copies the files
-into `noBackupFilesDir` (ONNX Runtime needs a file path); it copies again when a bundled file's size changes. Release
-builds are ARM-only (`armeabi-v7a`, `arm64-v8a`).
-The reader keeps all `ai.onnxruntime` classes from R8 (`reader/consumer-rules.pro`) because its JNI code looks them up
-by name.
+The `:reader` AAR bundles the model from `tts-models/` (tracked in git). Two properties in `gradle.properties` (or `-P` on
+the command line) choose what ships:
+
+| Property | Values | Default |
+|----------|--------|---------|
+| `epubReader.naturalVoices` | `female`, `male`, `female,male`, or `none` | `female,male` |
+| `epubReader.naturalVoiceModelDir` | model folder (config.json + onnx/), relative to the root project | `tts-models/indic-tiny-tts-tamil` |
+
+```sh
+./gradlew :reader:publishToMavenLocal                                   # both voices
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female # Natural · Female only
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=none   # no model, no ONNX Runtime
+```
+
+- Both voices are speaker ids in the **same three graphs**, so shipping one voice is no smaller than shipping two. The
+  bundled `config.json` lists only the chosen voices, and the Listen screen shows only those.
+- `none` leaves the model out and makes `onnxruntime-android` `compileOnly`, so it isn't in the published POM. This
+  saves 50 MB of assets plus 26–45 MB of native code per ABI. The reader then offers only the system voices.
+- Size and quality come from the model folder: point `naturalVoiceModelDir` at another variant from `quantize.py`
+  (see "Size options" below).
+- Publishing fails if voices are chosen but the folder is missing. Other builds print a warning and bundle nothing.
+- Host apps should add `androidResources { noCompress += "onnx" }` (the sample app does). Compressed models still work,
+  but the first copy is slower, and the model is copied again after each app update.
+
+On first Listen with a natural voice, `IndicTtsModelStore` copies the files into `noBackupFilesDir` (ONNX Runtime
+needs a file path). It copies them again when a bundled file's size changes. A host app can override the bundled
+model by putting its own folder at `assets/epub_reader/tts/indic-tiny-tts-tamil/`. Release builds of the sample are
+ARM-only (`armeabi-v7a`, `arm64-v8a`). The reader keeps all `ai.onnxruntime` classes from R8
+(`reader/consumer-rules.pro`) because its JNI code looks them up by name.
+
+The shipped setup is the **int8 vocoder** (`quantize_dynamic`, QInt8 weights; 54 → 13.7 MB) with an fp32 text
+encoder and flow decoder: 50 MB in all.
 
 ```sh
 git clone https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil   # needs git-lfs
-mkdir -p app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil
-cp -r indic-tiny-tts-tamil/config.json indic-tiny-tts-tamil/onnx app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/
+mkdir -p tts-models/indic-tiny-tts-tamil
+cp -r indic-tiny-tts-tamil/config.json indic-tiny-tts-tamil/onnx tts-models/indic-tiny-tts-tamil/
 # replace the vocoder with its int8 version
-python -c "from onnxruntime.quantization import quantize_dynamic, QuantType; quantize_dynamic('indic-tiny-tts-tamil/onnx/vocoder.onnx', 'app/src/main/assets/epub_reader/tts/indic-tiny-tts-tamil/onnx/vocoder.onnx', weight_type=QuantType.QInt8)"
+python -c "from onnxruntime.quantization import quantize_dynamic, QuantType; quantize_dynamic('indic-tiny-tts-tamil/onnx/vocoder.onnx', 'tts-models/indic-tiny-tts-tamil/onnx/vocoder.onnx', weight_type=QuantType.QInt8)"
 ```
 
 ## Side-loading the model (debug builds only, without bundling)
@@ -98,7 +121,7 @@ Size options (log-spectrogram distance against fp32; for scale, two fp32 runs wi
 
 ## Open items before shipping
 
-1. **Model delivery**: bundled in the sample APK for now (50 MB with the int8 vocoder, plus 50 MB once it's copied
+1. **Model delivery**: bundled in the reader AAR for now (`epubReader.naturalVoices`) (50 MB with the int8 vocoder, plus 50 MB once it's copied
    out on first use). For Play, use Play Asset Delivery or a download on first use.
 2. **APK size**: `onnxruntime-android` adds 26 MB (armeabi-v7a) / 36 MB (arm64) of native code per ABI. Use ABI splits
    or app bundles, or a minimal ORT build with only these graphs' operators.

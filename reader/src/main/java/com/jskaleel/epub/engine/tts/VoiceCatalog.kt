@@ -39,7 +39,7 @@ internal class AndroidVoiceCatalog @Inject constructor(
         )
         // The natural voices come after the system ones, so the default voice doesn't change.
         val natural = if (naturalVoices.supports(language)) {
-            NATURAL_VOICES.map {
+            naturalVoices.voices().map {
                 TtsVoice(
                     TtsController.NATURAL_PREFIX + it,
                     isHighQuality = true,
@@ -72,9 +72,6 @@ internal class AndroidVoiceCatalog @Inject constructor(
     }
 
     companion object {
-        /** The model's voice names, in card order. */
-        val NATURAL_VOICES = listOf("female", "male")
-
         /** Online first, then Offline; stable by name inside each group. */
         fun sortVoices(voices: List<TtsVoice>): List<TtsVoice> =
             voices.sortedWith(compareBy<TtsVoice> { !it.requiresNetwork }.thenBy { it.id })

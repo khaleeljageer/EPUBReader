@@ -32,8 +32,8 @@ android {
         buildConfig = true
     }
 
-    // The bundled natural Tamil voice (assets/epub_reader/tts, 91 MB): stored uncompressed so the reader can copy it
-    // out quickly and check its size without inflating it.
+    // The natural Tamil voice the :reader AAR bundles (assets/epub_reader/tts, 50 MB, see epubReader.naturalVoices):
+    // stored uncompressed so the reader can copy it out quickly and check its size without inflating it.
     androidResources {
         noCompress += "onnx"
     }
