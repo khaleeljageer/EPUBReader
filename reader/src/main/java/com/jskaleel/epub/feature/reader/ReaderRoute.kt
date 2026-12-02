@@ -87,6 +87,7 @@ internal fun ReaderRoute(
             keepScreenOnMinutes = settings?.keepScreenOnMinutes ?: 0,
             interactionKey = state.page to barsVisible,
         )
+        DistractionFreeEffect(enabled = settings?.distractionFree == true)
         val ready = openState as? OpenState.Ready
         val currentSettings = settings
         when {

@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Distraction-free reading turns on Do Not Disturb while a book is open (the user grants access). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- To disable online voices while offline; the reader itself makes no network calls. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 

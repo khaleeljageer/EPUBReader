@@ -151,6 +151,13 @@
     <string name="epub_align_center">Centre</string>
     <string name="epub_align_right">Align right</string>
 
+    <!-- Distraction-free reading (Appearance sheet) -->
+    <string name="epub_reading">Reading</string>
+    <string name="epub_distraction_free">Distraction-free reading</string>
+    <string name="epub_distraction_free_summary">Silences notifications while you read. Calls and alarms still come through.</string>
+    <string name="epub_distraction_free_needs_access">Allow Do Not Disturb access to turn this on</string>
+    <string name="epub_distraction_free_allow">Allow</string>
+
     <!-- Stepper -->
     <string name="epub_cd_decrease">Decrease %1$s</string>
     <string name="epub_cd_increase">Increase %1$s</string>
