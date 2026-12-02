@@ -36,24 +36,68 @@ android {
 ./gradlew :reader:publishToMavenLocal
 ```
 
-The version is `epubReaderVersion` in `gradle.properties`.
+This publishes `com.jskaleel.epub:reader:<version>` (AAR, sources jar and POM) to `~/.m2/repository/com/jskaleel/epub/reader/`.
+A host app picks it up by adding `mavenLocal()` to its repositories:
+
+```kotlin
+// settings.gradle.kts of the host app
+dependencyResolutionManagement {
+    repositories {
+        mavenLocal()
+        google()
+        mavenCentral()
+    }
+}
+```
+
+### Publish parameters
+
+Every parameter has a default in `gradle.properties`. Change it there, or override it for one run with `-P<name>=<value>`
+(a `-P` value wins over `gradle.properties`).
+
+| Parameter | What it sets | Values | Default |
+|-----------|--------------|--------|---------|
+| `epubReaderVersion` | The published version | Any Maven version, e.g. `1.1.0`, `1.2.0-alpha01` | `1.1.0-alpha` |
+| `epubReader.naturalVoices` | The natural Tamil voices bundled into the AAR | `female`, `male`, `female,male`, or `none` | `female,male` |
+| `epubReader.naturalVoiceModelDir` | The model folder to bundle (`config.json` + `onnx/`), relative to the root project | Any model variant folder | `tts-models/indic-tiny-tts-tamil` |
+
+The group (`com.jskaleel.epub`) and artifact id (`reader`) are fixed.
+
+Examples:
+
+```sh
+# Defaults from gradle.properties
+./gradlew :reader:publishToMavenLocal
+
+# Another version
+./gradlew :reader:publishToMavenLocal -PepubReaderVersion=1.2.0
+
+# Natural voices
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female,male # both voices
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female      # Natural · Female only
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=male        # Natural · Male only
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=none        # system voices only
+
+# Another model variant: a folder you made with tools/indic-tts/quantize.py (this name is only an example)
+./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoiceModelDir=tts-models/indic-tiny-tts-tamil-int8
+
+# Combined: a lightweight build without natural voices, under its own version
+./gradlew :reader:publishToMavenLocal -PepubReaderVersion=1.1.0-lite -PepubReader.naturalVoices=none
+
+# Combined: female voice only, from another model folder, under its own version
+./gradlew :reader:publishToMavenLocal \
+    -PepubReaderVersion=1.1.0-female \
+    -PepubReader.naturalVoices=female \
+    -PepubReader.naturalVoiceModelDir=tts-models/indic-tiny-tts-tamil-int8
+```
+
+Publishing the same version again overwrites it in `~/.m2`. To keep several builds side by side (e.g. with and without
+voices), give each its own version, as in the combined examples. After republishing a version a host app already
+resolved, rebuild the host with `--refresh-dependencies` so Gradle doesn't reuse its cached copy.
 
 ### Choosing the natural voices to ship
 
-Decide this **before publishing**: the voices are bundled into the AAR. Set them in `gradle.properties` or pass them
-with `-P`.
-
-| Property | Values | Default |
-|----------|--------|---------|
-| `epubReader.naturalVoices` | `female`, `male`, `female,male`, or `none` | `female,male` |
-| `epubReader.naturalVoiceModelDir` | Model folder (`config.json` + `onnx/`), relative to the root project | `tts-models/indic-tiny-tts-tamil` |
-
-```sh
-./gradlew :reader:publishToMavenLocal                                   # both voices
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female # Natural · Female only
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=male   # Natural · Male only
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=none   # system voices only
-```
+Decide this **before publishing**: the voices are bundled into the AAR.
 
 What each choice ships:
 
