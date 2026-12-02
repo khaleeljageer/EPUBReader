@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
+import com.jskaleel.epub.engine.tts.indic.IndicTtsModelStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,17 +24,33 @@ internal interface VoiceCatalog {
  * which Readium's voice model doesn't expose. Voices are sorted Online first, then Offline (CLAUDE.md §6.7).
  */
 @Singleton
-internal class AndroidVoiceCatalog @Inject constructor(@ApplicationContext private val context: Context) :
-    VoiceCatalog {
+internal class AndroidVoiceCatalog @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val naturalVoices: IndicTtsModelStore,
+) : VoiceCatalog {
     override suspend fun voicesFor(language: String?): List<TtsVoice> {
         val wanted = language?.substringBefore('-')?.lowercase() ?: return emptyList()
         val voices = withEngine { tts -> tts.voices.orEmpty().toList() }
-        return sortVoices(
+        val system = sortVoices(
             voices
                 .filter { it.locale.language.lowercase() == wanted }
                 .filterNot { TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED in it.features.orEmpty() }
                 .map { TtsVoice(it.name, it.quality >= Voice.QUALITY_HIGH, it.isNetworkConnectionRequired) },
         )
+        // The natural voices come after the system ones, so the default voice doesn't change.
+        val natural = if (naturalVoices.supports(language)) {
+            naturalVoices.voices().map {
+                TtsVoice(
+                    TtsController.NATURAL_PREFIX + it,
+                    isHighQuality = true,
+                    requiresNetwork = false,
+                    isNatural = true,
+                )
+            }
+        } else {
+            emptyList()
+        }
+        return system + natural
     }
 
     override fun isOnline(): Boolean {

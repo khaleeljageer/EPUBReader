@@ -12,3 +12,11 @@ local.properties
 
 # Readium test-app copy kept locally as reference code; not part of the build
 /reference
+
+# The natural Tamil voice model lives in /tts-models and is bundled into the :reader AAR; see tools/indic-tts/README.md
+/app/src/main/assets/epub_reader/tts/
+
+# Release outputs and signing keys never go into git
+/app/release/
+*.jks
+*.keystore

@@ -21,11 +21,21 @@ android {
             }
             // Sample app only: lets a release build be installed for performance checks.
             signingConfig = signingConfigs.getByName("debug")
+            // Phones only: ONNX Runtime adds 26–45 MB of native code per ABI, and x86 is only for emulators.
+            ndk {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            }
         }
     }
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // The natural Tamil voice the :reader AAR bundles (assets/epub_reader/tts, 50 MB, see epubReader.naturalVoices):
+    // stored uncompressed so the reader can copy it out quickly and check its size without inflating it.
+    androidResources {
+        noCompress += "onnx"
     }
 }
 

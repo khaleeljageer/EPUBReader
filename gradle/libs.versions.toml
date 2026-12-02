@@ -38,6 +38,9 @@ kotlinxSerializationJson = "1.11.0"
 # Ebook engine
 readium = "3.4.0"
 
+# On-device neural TTS (indic-tiny-tts ONNX graphs)
+onnxruntime = "1.32.0"
+
 # Misc
 coil = "3.6.3"
 timber = "5.0.1"
@@ -104,6 +107,10 @@ readium-shared = { group = "org.readium.kotlin-toolkit", name = "readium-shared"
 readium-streamer = { group = "org.readium.kotlin-toolkit", name = "readium-streamer", version.ref = "readium" }
 readium-navigator = { group = "org.readium.kotlin-toolkit", name = "readium-navigator", version.ref = "readium" }
 readium-navigator-media-tts = { group = "org.readium.kotlin-toolkit", name = "readium-navigator-media-tts", version.ref = "readium" }
+
+# ONNX Runtime: the Android AAR for the app, the desktop JAR (same ai.onnxruntime API) for JVM unit tests
+onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
+onnxruntime-jvm = { group = "com.microsoft.onnxruntime", name = "onnxruntime", version.ref = "onnxruntime" }
 
 # Misc
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Read aloud keeps playing with the screen off (CLAUDE.md §6.7). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -34,6 +35,13 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- ONNX Runtime (natural voice) starts a telemetry uploader at app start; the reader makes no network
+             calls (CLAUDE.md §12). Its INTERNET permission is removed by host apps that are offline (see :app). -->
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
     </application>
 
 </manifest>

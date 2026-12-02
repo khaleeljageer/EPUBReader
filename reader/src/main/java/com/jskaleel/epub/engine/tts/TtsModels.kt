@@ -8,6 +8,8 @@ internal data class TtsVoice(
     val id: String,
     val isHighQuality: Boolean,
     val requiresNetwork: Boolean,
+    /** An on-device neural voice (indic-tiny-tts) rather than one of Android's TextToSpeech voices. */
+    val isNatural: Boolean = false,
 )
 
 /** One sentence of the read-along text. */
