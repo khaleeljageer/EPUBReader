@@ -19,6 +19,8 @@ internal data class ReaderSettings(
     val volumeKeysTurnPages: Boolean = false,
     /** Keep the screen on for this long after the last interaction (CLAUDE.md §9). */
     val keepScreenOnMinutes: Int = 5,
+    /** Silence notifications (except calls and alarms) with Do Not Disturb while the Reader is on screen. */
+    val distractionFree: Boolean = false,
 ) {
     /** Clamps every value into the global ranges. */
     fun clamped(): ReaderSettings = copy(

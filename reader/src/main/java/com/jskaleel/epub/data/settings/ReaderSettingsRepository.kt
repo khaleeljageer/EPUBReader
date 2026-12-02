@@ -58,6 +58,7 @@ internal class DataStoreReaderSettingsRepository @Inject constructor(private val
             prefs[Keys.ALIGN] = updated.align.name
             prefs[Keys.VOLUME_KEYS] = updated.volumeKeysTurnPages
             prefs[Keys.KEEP_SCREEN_ON] = updated.keepScreenOnMinutes
+            prefs[Keys.DISTRACTION_FREE] = updated.distractionFree
         }
     }
 
@@ -90,6 +91,7 @@ internal class DataStoreReaderSettingsRepository @Inject constructor(private val
             align = enumOr(this[Keys.ALIGN], defaults.align),
             volumeKeysTurnPages = this[Keys.VOLUME_KEYS] ?: defaults.volumeKeysTurnPages,
             keepScreenOnMinutes = this[Keys.KEEP_SCREEN_ON] ?: defaults.keepScreenOnMinutes,
+            distractionFree = this[Keys.DISTRACTION_FREE] ?: defaults.distractionFree,
         ).clamped()
     }
 
@@ -117,6 +119,7 @@ internal class DataStoreReaderSettingsRepository @Inject constructor(private val
         val ALIGN = stringPreferencesKey("align")
         val VOLUME_KEYS = booleanPreferencesKey("volume_keys_turn_pages")
         val KEEP_SCREEN_ON = intPreferencesKey("keep_screen_on_minutes")
+        val DISTRACTION_FREE = booleanPreferencesKey("distraction_free")
         val TTS = stringPreferencesKey("tts_by_language")
 
         val READING = listOf(THEME, FONT, FONT_SIZE, LINE_HEIGHT, LETTER_SPACING, MARGIN, ALIGN)

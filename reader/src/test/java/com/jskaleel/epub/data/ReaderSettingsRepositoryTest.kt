@@ -46,6 +46,15 @@ class ReaderSettingsRepositoryTest {
     }
 
     @Test
+    fun `distraction free is off by default, saved, and kept on reset`() = scope.runTest {
+        assertEquals(false, repository.settings.first().distractionFree)
+        repository.update { it.copy(distractionFree = true) }
+        assertEquals(true, repository.settings.first().distractionFree)
+        repository.reset()
+        assertEquals(true, repository.settings.first().distractionFree)
+    }
+
+    @Test
     fun `reset restores reading defaults but keeps tts settings`() = scope.runTest {
         repository.update { it.copy(theme = ReadingTheme.SEPIA, volumeKeysTurnPages = true) }
         repository.updateTts("ta") { it.copy(speed = 1.5) }
