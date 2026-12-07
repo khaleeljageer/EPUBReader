@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import com.jskaleel.epub.engine.LibraryEntryPoint
 import com.jskaleel.epub.engine.navigator.WebViewWarmUp
+import com.jskaleel.epub.engine.tts.ListenEntryPoint
 import com.jskaleel.epub.ui.EpubReaderActivity
 import dagger.hilt.android.EntryPointAccessors
 
@@ -37,6 +38,18 @@ public object EpubReader {
     public fun prewarm(context: Context) {
         WebViewWarmUp.request(context)
     }
+
+    /**
+     * Starts reading the book aloud without opening the reader, from where the reader left off, with the voice and
+     * speed saved for the book's language. Playback shows in the media notification (and in a connected car) and
+     * moves the reading position. If the book is already being read, it just plays.
+     *
+     * @return null when reading started, otherwise why it couldn't (for example, no voice for the book's language).
+     */
+    public suspend fun listen(context: Context, config: EpubReaderConfig): ListenProblem? =
+        EntryPointAccessors.fromApplication(context.applicationContext, ListenEntryPoint::class.java)
+            .listenStarter()
+            .start(config)
 
     /** Opens the reader on top of the current screen. */
     public fun open(context: Context, config: EpubReaderConfig) {

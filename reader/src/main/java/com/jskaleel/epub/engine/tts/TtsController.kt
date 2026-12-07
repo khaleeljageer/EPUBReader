@@ -4,8 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.media3.common.Player
+import com.jskaleel.epub.data.repository.LibraryRepository
+import com.jskaleel.epub.data.settings.ListeningHistory
 import com.jskaleel.epub.engine.OpenedBook
 import com.jskaleel.epub.engine.ReadableBook
+import com.jskaleel.epub.engine.info
 import com.jskaleel.epub.engine.toBookLocation
 import com.jskaleel.epub.engine.toLocator
 import com.jskaleel.epub.engine.tts.indic.IndicTtsEngine
@@ -19,16 +22,23 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.readium.navigator.media.common.DefaultMediaMetadataProvider
 import org.readium.navigator.media.tts.TtsNavigator
 import org.readium.navigator.media.tts.TtsNavigatorFactory
 import org.readium.navigator.media.tts.android.AndroidTtsEngine
@@ -46,13 +56,19 @@ import timber.log.Timber
  * Android's TextToSpeech, or on the on-device natural voice ([IndicTtsEngineProvider]) when an `indic:` voice is
  * chosen.
  */
+@OptIn(FlowPreview::class)
 @Singleton
 internal class TtsController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val naturalVoices: IndicTtsModelStore,
+    private val library: LibraryRepository,
+    private val history: ListeningHistory,
 ) : ReadAloud {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var navigator: TtsNavigator<*, *, *, *>? = null
+
+    /** A book this controller opened for itself (listening without the reader screen); closed when reading ends. */
+    private var ownedBook: OpenedBook? = null
 
     /** Submits [TtsSettings] to [navigator] in its engine's preference type. */
     private var submit: (TtsSettings) -> Unit = {}
@@ -69,9 +85,18 @@ internal class TtsController @Inject constructor(
     /** The Media3 player for the media session (notification, lock screen, headset buttons). */
     val player: StateFlow<Player?> = _player.asStateFlow()
 
-    override suspend fun start(book: ReadableBook, from: BookLocation?, settings: TtsSettings) {
-        stop()
+    override suspend fun start(
+        book: ReadableBook,
+        from: BookLocation?,
+        settings: TtsSettings,
+        playWhenReady: Boolean,
+        closeWhenDone: Boolean,
+    ) {
         val opened = book as OpenedBook
+        // Switching engines restarts the session on the same book: keep it open.
+        val owned = closeWhenDone || opened === ownedBook
+        release(closeOwnedBook = opened !== ownedBook)
+        if (owned) ownedBook = opened
         language = opened.book.language?.let(::Language)
         val application = context.applicationContext as Application
         val listener = object : TtsNavigator.Listener {
@@ -84,16 +109,18 @@ internal class TtsController @Inject constructor(
                 application,
                 opened.publication,
                 IndicTtsEngineProvider(naturalVoices, lang, ::upcoming),
+                metadataProvider = opened.metadataProvider(),
             )
                 ?.createNavigator(listener, from?.toLocator(), settings.toIndicPreferences())
                 ?.onSuccess { nav -> submit = { nav.submitPreferences(it.toIndicPreferences()) } }
         } else {
-            TtsNavigatorFactory(application, opened.publication)
+            TtsNavigatorFactory(application, opened.publication, metadataProvider = opened.metadataProvider())
                 ?.createNavigator(listener, from?.toLocator(), settings.toPreferences())
                 ?.onSuccess { nav -> submit = { nav.submitPreferences(it.toPreferences()) } }
         }
         val created = when (result) {
             null -> {
+                closeOwnedBook()
                 _state.value = TtsState(opened.book.id, isPlaying = false, problem = TtsProblem.Failed(null))
                 return
             }
@@ -102,6 +129,7 @@ internal class TtsController @Inject constructor(
 
             is Try.Failure -> {
                 Timber.w("TTS couldn't start: %s", result.value.message)
+                closeOwnedBook()
                 _state.value =
                     TtsState(opened.book.id, isPlaying = false, problem = TtsProblem.MissingVoice(opened.book.language))
                 return
@@ -112,24 +140,51 @@ internal class TtsController @Inject constructor(
         natural = settings.isNatural()
         _state.value = TtsState(opened.book.id, isPlaying = false)
         sessionJob = scope.launch {
-            combine(created.playback, created.location) { playback, location -> playback to location }
-                .collect { (playback, location) -> onUpdate(opened.book.id, playback, location) }
+            launch {
+                combine(created.playback, created.location) { playback, location -> playback to location }
+                    .collect { (playback, location) -> onUpdate(opened, playback, location) }
+            }
+            // The reader screen saves its page, but nobody does while listening in a car or with the screen off.
+            created.location.map { it.utteranceLocator }.distinctUntilChanged().drop(1)
+                .debounce(POSITION_SAVE_DEBOUNCE_MILLIS)
+                .collect { savePosition(opened.book.id, it.toBookLocation()) }
         }
+        scope.launch { history.setLastBookId(opened.book.id) }
         _player.value = created.asMedia3Player()
-        context.startService(Intent(context, ReaderMediaService::class.java))
-        created.play()
+        try {
+            context.startService(Intent(context, ReaderMediaService::class.java))
+        } catch (e: IllegalStateException) {
+            // Started from the background (a car or headset): the media session puts the service in the foreground
+            // itself once it plays.
+            Timber.d(e, "Media service not started from the background")
+        }
+        if (playWhenReady) created.play()
     }
 
-    private fun onUpdate(bookId: String, playback: TtsNavigator.Playback, location: TtsNavigator.Location) {
+    override fun isReading(book: ReadableBook): Boolean = navigator != null && openedBook === book
+
+    /** Title and author for the notification and car screens; the cover comes from the publication. */
+    private fun OpenedBook.metadataProvider() = DefaultMediaMetadataProvider(title = book.title, author = book.author)
+
+    private suspend fun savePosition(bookId: String, location: BookLocation) {
+        val progression = location.info()?.totalProgression ?: return
+        library.savePosition(bookId, location, progression)
+    }
+
+    private fun onUpdate(book: OpenedBook, playback: TtsNavigator.Playback, location: TtsNavigator.Location) {
         val problem = when (val state = playback.state) {
             is TtsNavigator.State.Failure -> state.error.toProblem()
             else -> null
         }
+        val utteranceLocation = location.utteranceLocator.toBookLocation()
         _state.value = TtsState(
-            bookId = bookId,
+            bookId = book.book.id,
             isPlaying = playback.playWhenReady && problem == null,
             utterance = location.utterance,
-            utteranceLocation = location.utteranceLocator.toBookLocation(),
+            utteranceLocation = utteranceLocation,
+            chapterTitle = book.chapterIndexAt(utteranceLocation)
+                ?.let { book.tableOfContents[it].title }
+                ?.takeIf { it.isNotBlank() },
             problem = problem,
             ended = playback.state is TtsNavigator.State.Ended,
         )
@@ -162,6 +217,23 @@ internal class TtsController @Inject constructor(
         navigator?.skipToPreviousUtterance()
     }
 
+    override fun back(sentences: Int) {
+        val nav = navigator ?: return
+        repeat(sentences) { nav.skipToPreviousUtterance() }
+    }
+
+    override fun nextChapter() {
+        val nav = navigator ?: return
+        val publication = openedBook?.publication ?: return
+        val href = nav.location.value.utteranceLocator.href.removeFragment().toString()
+        val order = publication.readingOrder
+        val current = order.indexOfFirst { it.url().removeFragment().toString() == href }
+        if (current < 0) return
+        val next = order.getOrNull(current + 1) ?: return
+        publication.locatorFromLink(next)?.let(nav::go)
+        nav.play()
+    }
+
     override fun jumpTo(location: BookLocation) {
         val nav = navigator ?: return
         location.toLocator()?.let(nav::go)
@@ -175,10 +247,7 @@ internal class TtsController @Inject constructor(
             val opened = openedBook ?: return
             val at = nav.location.value.utteranceLocator.toBookLocation()
             val playing = nav.playback.value.playWhenReady
-            scope.launch {
-                start(opened, at, settings)
-                if (!playing) pause()
-            }
+            scope.launch { start(opened, at, settings, playWhenReady = playing) }
             return
         }
         submit(settings)
@@ -291,15 +360,30 @@ internal class TtsController @Inject constructor(
         ahead.take(PREFETCH_SENTENCES)
     }
 
-    override fun stop() {
+    override fun stop() = release(closeOwnedBook = true)
+
+    private fun release(closeOwnedBook: Boolean) {
+        val nav = navigator
+        val book = openedBook
+        if (nav != null && book != null) {
+            // The last sentence, saved at once: the debounced save above is cancelled with the session.
+            val last = nav.location.value.utteranceLocator.toBookLocation()
+            scope.launch { withContext(NonCancellable) { savePosition(book.book.id, last) } }
+        }
         resetLookahead = true
         sessionJob?.cancel()
         sessionJob = null
         _player.value = null
-        navigator?.close()
+        nav?.close()
         navigator = null
         openedBook = null
         _state.value = null
+        if (closeOwnedBook) closeOwnedBook()
+    }
+
+    private fun closeOwnedBook() {
+        ownedBook?.close()
+        ownedBook = null
     }
 
     private fun TtsSettings.isNatural() = voiceId?.startsWith(NATURAL_PREFIX) == true
@@ -322,6 +406,7 @@ internal class TtsController @Inject constructor(
     companion object {
         /** Voice ids of the on-device natural voices: `indic:female`, `indic:male`. */
         const val NATURAL_PREFIX = "indic:"
+        private const val POSITION_SAVE_DEBOUNCE_MILLIS = 2_000L
         private const val PREFETCH_SENTENCES = 3
         private const val MAX_ELEMENTS = 12
         private const val MAX_AHEAD = 200

@@ -100,6 +100,9 @@
     <string name="epub_tts_preparing">Preparing…</string>
     <string name="epub_cd_previous_sentence">Previous sentence</string>
     <string name="epub_cd_next_sentence">Next sentence</string>
+    <!-- Media notification and car buttons (listening without the reader screen). -->
+    <string name="epub_listen_back">Back 30 seconds</string>
+    <string name="epub_listen_next_chapter">Next chapter</string>
     <string name="epub_cd_play">Play</string>
     <string name="epub_cd_pause">Pause</string>
     <string name="epub_speed">Speed</string>

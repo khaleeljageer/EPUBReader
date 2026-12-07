@@ -92,7 +92,8 @@ internal class DefaultReaderSession @Inject constructor(
             scope.cancel()
             (openState.value as? OpenState.Ready)?.book?.let { book ->
                 // Read-aloud uses this publication; stop it before the book is closed.
-                if (readAloud.state.value?.bookId == book.book.id) readAloud.stop()
+                // A session started without the reader screen (a car) reads its own copy and keeps going.
+                if (readAloud.isReading(book)) readAloud.stop()
                 (book as? AutoCloseable)?.close()
             }
         }

@@ -14,13 +14,43 @@ The host app must use Hilt (`@HiltAndroidApp` on its `Application`).
 
 ```kotlin
 dependencies {
-    implementation("com.jskaleel.epub:reader:1.1.0-alpha") // from mavenLocal()
+    implementation("com.jskaleel.epub:reader:1.2.0") // from mavenLocal()
 }
 ```
 
 ```kotlin
 EpubReader.open(context, EpubReaderConfig(EpubSource.FromUri(uri)))
 ```
+
+### Listening without the reader screen (1.2.0)
+
+`EpubReader.listen(context, config)` reads a book aloud from where the reader left off, with the voice and speed
+saved for its language, without opening the reader. It returns null when reading started, or a `ListenProblem`.
+
+To list books in **Android Auto**, bind an `EpubListeningCatalog` with Hilt and declare the app as a car media app:
+
+```kotlin
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class AutoModule {
+    @Binds abstract fun bindCatalog(impl: MyCatalog): EpubListeningCatalog
+}
+```
+
+```xml
+<!-- AndroidManifest.xml, inside <application> -->
+<meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+<!-- res/xml/automotive_app_desc.xml -->
+<automotiveApp><uses name="media" /></automotiveApp>
+```
+
+The catalogue gives the browse tree (at most 4 top-level folders), search, and the book for an id. Cover URIs must be
+`content://` from a provider with `android:grantUriPermissions="true"`: the reader grants the car read access. Car
+buttons: previous/next sentence, back about 30 s (5 sentences) and next chapter. Pressing play with nothing loaded
+resumes the last book. Without a catalogue, nothing changes: the media service only backs the notification.
+
+The car button labels are the `epub_listen_back` and `epub_listen_next_chapter` strings; a host can translate them
+by defining the same names in its own `values-xx` folders.
 
 If the library is published with natural voices, also keep the model uncompressed in the host app:
 
