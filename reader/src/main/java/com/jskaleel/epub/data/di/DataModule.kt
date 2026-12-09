@@ -2,9 +2,8 @@ package com.jskaleel.epub.data.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import com.jskaleel.epub.data.Clock
 import com.jskaleel.epub.data.db.BookmarkDao
@@ -29,6 +28,14 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
+/**
+ * One DataStore per process, however many DI graphs ask for it: DataStore forbids two on one file, and a host's Hilt
+ * tests build a new graph for every test. Same file as before (`datastore/epub_reader_settings.preferences_pb`).
+ */
+private val Context.readerSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    DataStoreReaderSettingsRepository.FILE_NAME,
+)
+
 /** Qualifies the reader's own DataStore so it never collides with a host app's `DataStore<Preferences>`. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
@@ -52,9 +59,7 @@ internal object DataProvidesModule {
     @Singleton
     @ReaderSettingsStore
     fun provideSettingsDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
-        PreferenceDataStoreFactory.create {
-            context.preferencesDataStoreFile(DataStoreReaderSettingsRepository.FILE_NAME)
-        }
+        context.applicationContext.readerSettingsDataStore
 
     @Provides
     fun provideClock(): Clock = Clock.System

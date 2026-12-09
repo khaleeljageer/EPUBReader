@@ -10,8 +10,21 @@ internal interface ReadAloud {
     /** Null while nothing is being read. */
     val state: StateFlow<TtsState?>
 
-    /** Starts reading [book] at [from] (or where it is). Replaces any running session. */
-    suspend fun start(book: ReadableBook, from: BookLocation?, settings: TtsSettings)
+    /**
+     * Starts reading [book] at [from] (or where it is). Replaces any running session. With [playWhenReady] false the
+     * session is ready but paused. With [closeWhenDone] the session owns [book] and closes it when it stops or another
+     * book starts (listening without the reader screen, where no reader session owns the book).
+     */
+    suspend fun start(
+        book: ReadableBook,
+        from: BookLocation?,
+        settings: TtsSettings,
+        playWhenReady: Boolean = true,
+        closeWhenDone: Boolean = false,
+    )
+
+    /** Whether the running session reads this very [book] instance (not just a book with the same id). */
+    fun isReading(book: ReadableBook): Boolean
 
     fun play()
 
@@ -20,6 +33,12 @@ internal interface ReadAloud {
     fun next()
 
     fun previous()
+
+    /** Goes back [sentences] sentences ("back 30 s" in a car: the voice sets how long a sentence takes). */
+    fun back(sentences: Int)
+
+    /** Starts the next chapter (the next file of the book's reading order). Does nothing in the last one. */
+    fun nextChapter()
 
     /** Restarts reading at [location] (a tapped sentence). */
     fun jumpTo(location: BookLocation)

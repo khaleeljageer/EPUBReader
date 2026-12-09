@@ -278,7 +278,7 @@ Save creates or updates the Highlight with its note; a note always has a highlig
 Implementation:
 - Use Readium `TtsNavigator` / `AndroidTtsEngine`; show the current utterance with a "tts" decoration group in the Reader and mirror it in the Listen text. Apply speed and pitch through the engine's preferences (Android `TextToSpeech.setSpeechRate` / `setPitch`). Apply changes from the next utterance, or restart the current one if the user changed them mid-sentence.
 - **Voice list:** `TextToSpeech.getVoices()` filtered to the book's locale (`ta-IN` for Tamil), excluding voices with `KEY_FEATURE_NOT_INSTALLED`. Label each one "Online" when `isNetworkConnectionRequired` is true and "Offline" otherwise. Mark it "High quality" when `quality >= Voice.QUALITY_HIGH`. Sort Online first, then Offline, and number them "Voice 1…n" (the engine's raw names such as `ta-in-x-…-network` are not user-friendly). When offline, disable Online voices and show "Needs internet".
-- Run playback in a Media3 `MediaSessionService` with a media notification and lock-screen controls (play/pause, previous/next sentence).
+- Run playback in a Media3 `MediaLibraryService` with a media notification and lock-screen controls (play/pause, previous/next sentence, back 5 sentences, next chapter). When the host binds an `EpubListeningCatalog`, cars (Android Auto) can browse its books and start one without the reader screen (`EpubReader.listen`, reader 1.2.0).
 - Follow audio focus rules: pause when another app takes focus or headphones are unplugged.
 - If no voice exists for the book's language, show a clear message with a button that opens the system TTS settings (`com.android.settings.TTS_SETTINGS`).
 - Remember speed, pitch and voice per language in DataStore.

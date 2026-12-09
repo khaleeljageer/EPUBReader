@@ -46,7 +46,13 @@ class ListenViewModelTest {
             ReadAlongParagraph(listOf(Sentence("மூன்று.", locationJson(position = 2)))),
         )
 
-        override suspend fun start(book: ReadableBook, from: BookLocation?, settings: TtsSettings) {
+        override suspend fun start(
+            book: ReadableBook,
+            from: BookLocation?,
+            settings: TtsSettings,
+            playWhenReady: Boolean,
+            closeWhenDone: Boolean,
+        ) {
             startedFrom = from
             startedWith = settings
             state.value = TtsState(book.book.id, isPlaying = true)
@@ -59,6 +65,12 @@ class ListenViewModelTest {
         override fun next() = Unit
 
         override fun previous() = Unit
+
+        override fun back(sentences: Int) = Unit
+
+        override fun nextChapter() = Unit
+
+        override fun isReading(book: ReadableBook) = state.value?.bookId == book.book.id
 
         override fun jumpTo(location: BookLocation) = Unit
 

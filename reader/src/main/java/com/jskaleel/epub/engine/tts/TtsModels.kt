@@ -32,6 +32,8 @@ internal data class TtsState(
     /** The sentence being spoken. */
     val utterance: String? = null,
     val utteranceLocation: BookLocation? = null,
+    /** Title of the chapter being read, for media metadata; null when unknown or blank. */
+    val chapterTitle: String? = null,
     val problem: TtsProblem? = null,
     val ended: Boolean = false,
 )
