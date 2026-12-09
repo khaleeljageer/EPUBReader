@@ -9,6 +9,10 @@ import com.jskaleel.epub.data.db.EpubReaderDatabase
 import com.jskaleel.epub.data.inMemoryDatabase
 import com.jskaleel.epub.data.repository.DefaultLibraryRepository
 import java.io.File
+import java.util.zip.CRC32
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +58,77 @@ class BookOpenerTest {
             file.outputStream().use { input.copyTo(it) }
         }
         return file
+    }
+
+    /** The fixture with its `dc:title` removed, saved as [name], like a book stored under a generated name. */
+    private fun untitledFixture(name: String): File {
+        val out = tmp.newFile(name)
+        ZipFile(fixture()).use { zip ->
+            ZipOutputStream(out.outputStream()).use { zipOut ->
+                for (entry in zip.entries()) {
+                    var bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    if (entry.name.endsWith(".opf")) {
+                        bytes = String(bytes).replace(Regex("<dc:title[^>]*>[^<]*</dc:title>"), "").toByteArray()
+                    }
+                    val copy = ZipEntry(entry.name).apply {
+                        method = entry.method
+                        if (method == ZipEntry.STORED) {
+                            size = bytes.size.toLong()
+                            crc = CRC32().apply { update(bytes) }.value
+                        }
+                    }
+                    zipOut.putNextEntry(copy)
+                    zipOut.write(bytes)
+                    zipOut.closeEntry()
+                }
+            }
+        }
+        return out
+    }
+
+    @Test
+    fun `a book with no title takes the host's title`() = runTest {
+        val file = untitledFixture("0a1b2c3d.epub")
+        val result = opener.open(EpubReaderConfig(EpubSource.FromFile(file.path), title = "Innal Itharkku Munnal"))
+
+        val opened = (result as OpenBookResult.Success).book
+        assertEquals("Innal Itharkku Munnal", opened.book.title)
+        opened.close()
+    }
+
+    @Test
+    fun `a book with no title keeps the host's title when it is opened again without one`() = runTest {
+        val file = untitledFixture("0a1b2c3d.epub")
+        val config = EpubReaderConfig(EpubSource.FromFile(file.path), bookId = "host-7")
+        (opener.open(config.copy(title = "Innal Itharkku Munnal")) as OpenBookResult.Success).book.close()
+
+        val reopened = (opener.open(config) as OpenBookResult.Success).book
+        assertEquals("Innal Itharkku Munnal", reopened.book.title)
+        reopened.close()
+    }
+
+    @Test
+    fun `a book with no title anywhere is named after its file, without the extension`() = runTest {
+        val file = untitledFixture("innal_itharkku_munnal.epub")
+        val opened = (opener.open(EpubReaderConfig(EpubSource.FromFile(file.path))) as OpenBookResult.Success).book
+        assertEquals("innal_itharkku_munnal", opened.book.title)
+        opened.close()
+    }
+
+    @Test
+    fun `the book's own title wins over the host's`() = runTest {
+        val config = EpubReaderConfig(EpubSource.FromFile(fixture().path), title = "Something else")
+        val opened = (opener.open(config) as OpenBookResult.Success).book
+        assertEquals("Dheerkadharisi", opened.book.title)
+        opened.close()
+    }
+
+    @Test
+    fun `file titles drop only the epub extension`() {
+        assertEquals("book", BookOpener.fileTitle("file:///data/books/book.epub"))
+        assertEquals("book", BookOpener.fileTitle("file:///data/books/book.EPUB"))
+        assertEquals("notes.txt", BookOpener.fileTitle("file:///notes.txt"))
+        assertEquals(".epub", BookOpener.fileTitle("file:///.epub"))
     }
 
     @Test

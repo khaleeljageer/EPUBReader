@@ -67,7 +67,10 @@ internal class BookOpener @Inject constructor(
         val bookId = config.bookId ?: stableId(publication.metadata.identifier ?: sourceText)
         val metadata = BookMetadata(
             id = bookId,
-            title = publication.metadata.title?.takeIf { it.isNotBlank() } ?: sourceText.substringAfterLast('/'),
+            title = publication.metadata.title?.takeIf { it.isNotBlank() }
+                ?: config.title?.takeIf { it.isNotBlank() }
+                ?: library.getBook(bookId)?.title
+                ?: fileTitle(sourceText),
             author = publication.metadata.authors.joinToString { it.name }.takeIf { it.isNotBlank() },
             source = sourceText,
             coverPath = saveCover(bookId, publication),
@@ -108,6 +111,21 @@ internal class BookOpener @Inject constructor(
     companion object {
         private const val COVER_QUALITY = 100
         private const val ID_LENGTH = 24
+
+        /**
+         * The last resort for a book with no title: its file name without the `.epub` extension. Host apps that
+         * store books under generated names should pass [EpubReaderConfig.title] instead.
+         */
+        fun fileTitle(source: String): String {
+            val name = source.substringAfterLast('/')
+            return if (name.endsWith(EPUB_EXTENSION, ignoreCase = true) && name.length > EPUB_EXTENSION.length) {
+                name.dropLast(EPUB_EXTENSION.length)
+            } else {
+                name
+            }
+        }
+
+        private const val EPUB_EXTENSION = ".epub"
 
         /** A short stable id from the book identifier (or its source when the EPUB has none). */
         fun stableId(seed: String): String = MessageDigest.getInstance("SHA-256")

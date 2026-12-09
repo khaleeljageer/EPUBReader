@@ -16,8 +16,11 @@ public interface EpubLibrary {
      * Imports an EPUB picked with the system document picker (`ACTION_OPEN_DOCUMENT`) or received from another app.
      * Keeps read access to the file across restarts when the system allows it, reads the title, author, language
      * and cover, and returns the book. Importing the same book twice returns the existing one.
+     *
+     * @param title the title to use when the EPUB has none, such as the name of the picked file. See
+     *   [EpubReaderConfig.title].
      */
-    public suspend fun import(uri: Uri): EpubImportResult
+    public suspend fun import(uri: Uri, title: String? = null): EpubImportResult
 
     /** Removes a book and all its bookmarks, highlights and notes. The file itself is left alone. */
     public suspend fun delete(bookId: String)

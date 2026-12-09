@@ -14,13 +14,20 @@ The host app must use Hilt (`@HiltAndroidApp` on its `Application`).
 
 ```kotlin
 dependencies {
-    implementation("com.jskaleel.epub:reader:1.2.0") // from mavenLocal()
+    implementation("com.jskaleel.epub:reader:1.2.1") // from mavenLocal()
 }
 ```
 
 ```kotlin
 EpubReader.open(context, EpubReaderConfig(EpubSource.FromUri(uri)))
 ```
+
+### Books without a title (1.2.1)
+
+Some EPUBs have no `dc:title`. Pass the name to show instead, such as the name of the file the user picked:
+`library.import(uri, title = "…")` or `EpubReaderConfig(source, title = "…")`. The book's own title always wins.
+Without one, the reader keeps the title it stored for that book before, and otherwise uses the file name without
+`.epub`. Host apps that store books under generated names (a hash, say) should pass it at import.
 
 ### Listening without the reader screen (1.2.0)
 
