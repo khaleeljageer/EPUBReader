@@ -27,9 +27,9 @@ internal class DefaultEpubLibrary @Inject constructor(
 ) : EpubLibrary {
     override val books: Flow<List<EpubBook>> = repository.observeBooks().map { books -> books.map { it.toPublic() } }
 
-    override suspend fun import(uri: Uri): EpubImportResult {
+    override suspend fun import(uri: Uri, title: String?): EpubImportResult {
         keepReadAccess(uri)
-        return when (val result = bookOpener.open(EpubReaderConfig(EpubSource.FromUri(uri)))) {
+        return when (val result = bookOpener.open(EpubReaderConfig(EpubSource.FromUri(uri), title = title))) {
             is OpenBookResult.Success -> {
                 val book = result.book.book
                 result.book.close()
