@@ -127,7 +127,11 @@ internal class SessionPlayer(player: Player, private val readAloud: ReadAloud, v
 
     private fun withSubtitle(metadata: MediaMetadata): MediaMetadata {
         val subtitle = listOfNotNull(metadata.artist?.toString(), chapterTitle).joinToString(" · ")
-        val builder = metadata.buildUpon().setSubtitle(subtitle.takeIf { it.isNotEmpty() })
+        // A display title makes Media3 show this subtitle on cars (legacy controllers); without one, Android Auto
+        // shows title and artist, and the chapter never appears.
+        val builder = metadata.buildUpon()
+            .setDisplayTitle(metadata.displayTitle ?: metadata.title)
+            .setSubtitle(subtitle.takeIf { it.isNotEmpty() })
         if (metadata.artworkData == null && metadata.artworkUri == null) builder.setArtworkUri(artworkUri)
         return builder.build()
     }

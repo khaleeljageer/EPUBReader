@@ -113,6 +113,8 @@ class ListeningSessionTest {
         assertEquals("fte-1000", item.mediaId)
         assertEquals("பொன்னியின் செல்வன்", item.mediaMetadata.title.toString())
         assertEquals("கல்கி · அத்தியாயம் 12", item.mediaMetadata.subtitle.toString())
+        // Cars show display title + subtitle only when a display title is set.
+        assertEquals("பொன்னியின் செல்வன்", item.mediaMetadata.displayTitle.toString())
     }
 
     @Test
