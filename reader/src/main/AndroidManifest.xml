@@ -8,7 +8,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Distraction-free reading turns on Do Not Disturb while a book is open (the user grants access). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
-    <!-- To disable online voices while offline; the reader itself makes no network calls. -->
+    <!-- The dictionary, the reader's only network call (CLAUDE.md §6.8). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To disable online voices while offline. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <queries>
@@ -38,8 +40,8 @@
             </intent-filter>
         </service>
 
-        <!-- ONNX Runtime (natural voice) starts a telemetry uploader at app start; the reader makes no network
-             calls (CLAUDE.md §12). Its INTERNET permission is removed by host apps that are offline (see :app). -->
+        <!-- ONNX Runtime (natural voice) starts a telemetry uploader at app start; the reader sends no analytics
+             (CLAUDE.md §12). -->
         <provider
             android:name="ai.onnxruntime.TelemetryInitializer"
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"

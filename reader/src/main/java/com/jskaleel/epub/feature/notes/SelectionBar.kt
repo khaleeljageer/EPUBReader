@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -20,7 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -85,8 +86,8 @@ internal object SelectionBarPlacement {
 
 /**
  * The dark floating bar over selected text or a tapped highlight: four colour dots, then Note (or Edit note),
- * Copy, Speak, Search, and Delete for an existing highlight. Positioned relative to [anchor] (in this overlay's
- * coordinates), with a pointer toward it.
+ * Copy, Search, Dictionary (left out when [onDictionary] is null), and Delete for an existing highlight.
+ * Positioned relative to [anchor] (in this overlay's coordinates), with a pointer toward it.
  */
 @Composable
 internal fun SelectionBarOverlay(
@@ -97,15 +98,24 @@ internal fun SelectionBarOverlay(
     onColor: (HighlightColor) -> Unit,
     onNote: () -> Unit,
     onCopy: () -> Unit,
-    onSpeak: () -> Unit,
     onSearch: () -> Unit,
+    onDictionary: (() -> Unit)?,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Layout(
         modifier = modifier.fillMaxSize(),
         content = {
-            SelectionBar(selectedColor, isExistingHighlight, onColor, onNote, onCopy, onSpeak, onSearch, onDelete)
+            SelectionBar(
+                selectedColor,
+                isExistingHighlight,
+                onColor,
+                onNote,
+                onCopy,
+                onSearch,
+                onDictionary,
+                onDelete,
+            )
             Pointer(pointingDown = true)
             Pointer(pointingDown = false)
         },
@@ -164,42 +174,12 @@ private fun SelectionBar(
     onColor: (HighlightColor) -> Unit,
     onNote: () -> Unit,
     onCopy: () -> Unit,
-    onSpeak: () -> Unit,
     onSearch: () -> Unit,
+    onDictionary: (() -> Unit)?,
     onDelete: () -> Unit,
 ) {
     val description = stringResource(R.string.epub_selection_actions)
-    // Spans the page like the design; the actions share whatever width is left after the colour dots.
-    Row(
-        modifier = Modifier
-            .widthIn(max = Sizes.selectionBarMaxWidth)
-            .fillMaxWidth()
-            .height(Sizes.selectionBarHeight)
-            .clip(RoundedCornerShape(Radius.selectionBar))
-            .background(ReaderColors.SelectionBar)
-            .padding(horizontal = Spacing.s8)
-            .semantics { contentDescription = description },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.selectableGroup()) {
-            HighlightColor.entries.forEach { color ->
-                HighlightColorDot(
-                    color = color,
-                    selected = color == selectedColor,
-                    onClick = { onColor(color) },
-                    ringColor = ReaderColors.OnSelectionBar,
-                    targetSize = Sizes.selectionDotTarget,
-                    modifier = Modifier.width(Sizes.selectionDotWidth),
-                )
-            }
-        }
-        Box(
-            Modifier
-                .padding(horizontal = Spacing.s6)
-                .width(Sizes.divider)
-                .height(Sizes.selectionDividerHeight)
-                .background(ReaderColors.SelectionBarDivider),
-        )
+    val actions: @Composable RowScope.() -> Unit = {
         BarAction(
             icon = Icons.Rounded.ChatBubbleOutline,
             label = stringResource(
@@ -208,10 +188,74 @@ private fun SelectionBar(
             onClick = onNote,
         )
         BarAction(Icons.Rounded.ContentCopy, stringResource(R.string.epub_action_copy), onCopy)
-        BarAction(Icons.AutoMirrored.Rounded.VolumeUp, stringResource(R.string.epub_action_speak), onSpeak)
         BarAction(Icons.Rounded.Search, stringResource(R.string.epub_action_search), onSearch)
+        if (onDictionary != null) {
+            BarAction(
+                Icons.AutoMirrored.Rounded.MenuBook,
+                stringResource(R.string.epub_action_dictionary),
+                onDictionary,
+            )
+        }
         if (isExistingHighlight) {
             BarAction(Icons.Rounded.DeleteOutline, stringResource(R.string.epub_action_delete), onDelete)
+        }
+    }
+    // Spans the page like the design; the actions share whatever width is left after the colour dots.
+    BoxWithConstraints(
+        modifier = Modifier
+            .widthIn(max = Sizes.selectionBarMaxWidth)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Radius.selectionBar))
+            .background(ReaderColors.SelectionBar)
+            .padding(horizontal = Spacing.s8)
+            .semantics { contentDescription = description },
+    ) {
+        val dotsWidth = Sizes.selectionDotWidth * HighlightColor.entries.size + Spacing.s6 * 2 + Sizes.divider
+        val actionCount = BASE_ACTIONS + (if (onDictionary != null) 1 else 0) + (if (isExistingHighlight) 1 else 0)
+        // On narrow phones the actions don't fit beside the dots once Dictionary is there.
+        val stacked = onDictionary != null && (maxWidth - dotsWidth) / actionCount < Sizes.selectionActionMinWidth
+        if (stacked) {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(Sizes.selectionBarStackedHeight),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                ColorDots(selectedColor, onColor)
+                Row(Modifier.fillMaxWidth(), content = actions)
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(Sizes.selectionBarHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ColorDots(selectedColor, onColor)
+                Box(
+                    Modifier
+                        .padding(horizontal = Spacing.s6)
+                        .width(Sizes.divider)
+                        .height(Sizes.selectionDividerHeight)
+                        .background(ReaderColors.SelectionBarDivider),
+                )
+                actions()
+            }
+        }
+    }
+}
+
+/** Note, Copy and Search are always there. */
+private const val BASE_ACTIONS = 3
+
+@Composable
+private fun ColorDots(selectedColor: HighlightColor?, onColor: (HighlightColor) -> Unit) {
+    Row(Modifier.selectableGroup()) {
+        HighlightColor.entries.forEach { color ->
+            HighlightColorDot(
+                color = color,
+                selected = color == selectedColor,
+                onClick = { onColor(color) },
+                ringColor = ReaderColors.OnSelectionBar,
+                targetSize = Sizes.selectionDotTarget,
+                modifier = Modifier.width(Sizes.selectionDotWidth),
+            )
         }
     }
 }

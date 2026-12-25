@@ -14,13 +14,20 @@ The host app must use Hilt (`@HiltAndroidApp` on its `Application`).
 
 ```kotlin
 dependencies {
-    implementation("com.jskaleel.epub:reader:1.2.1") // from mavenLocal()
+    implementation("com.jskaleel.epub:reader:1.3.0") // from mavenLocal()
 }
 ```
 
 ```kotlin
 EpubReader.open(context, EpubReaderConfig(EpubSource.FromUri(uri)))
 ```
+
+### Dictionary (1.3.0)
+
+Selecting a word (or a phrase of up to three words) offers **Dictionary**, which shows its meaning from
+[Sorkuvai](https://sorkuvai.tn.gov.in), Tamil → English and English → Tamil. It needs internet, so the library now
+declares the `INTERNET` permission. Only the selected word is sent, and only when the user taps Dictionary; mention it
+in your app's privacy policy.
 
 ### Books without a title (1.2.1)
 

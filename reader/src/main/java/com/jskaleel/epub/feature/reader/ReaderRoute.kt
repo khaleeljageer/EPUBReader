@@ -44,6 +44,8 @@ import com.jskaleel.epub.engine.navigator.EpubNavigatorHost
 import com.jskaleel.epub.engine.navigator.ReaderNavigator
 import com.jskaleel.epub.feature.appearance.AppearanceSheet
 import com.jskaleel.epub.feature.contents.ContentsRoute
+import com.jskaleel.epub.feature.dictionary.DictionarySheet
+import com.jskaleel.epub.feature.dictionary.DictionaryViewModel
 import com.jskaleel.epub.feature.listen.ListenRoute
 import com.jskaleel.epub.feature.notes.ActiveSelection
 import com.jskaleel.epub.feature.notes.AnnotationEffect
@@ -54,6 +56,7 @@ import com.jskaleel.epub.feature.search.SearchRoute
 import com.jskaleel.epub.model.BookLocation
 import com.jskaleel.epub.model.PageRect
 import com.jskaleel.epub.model.ReadingTheme
+import com.jskaleel.epub.model.dictionaryTerm
 import com.jskaleel.epub.session.OpenState
 import kotlinx.coroutines.launch
 
@@ -63,6 +66,7 @@ internal fun ReaderRoute(
     onClose: () -> Unit,
     viewModel: ReaderViewModel = hiltViewModel(),
     annotations: AnnotationViewModel = hiltViewModel(),
+    dictionary: DictionaryViewModel = hiltViewModel(),
 ) {
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     // Contents (and later Search and Listen) are layers over the Reader, so the book stays loaded behind them.
@@ -114,6 +118,7 @@ internal fun ReaderRoute(
                 val highlights by annotations.highlights.collectAsStateWithLifecycle()
                 val activeSelection by annotations.active.collectAsStateWithLifecycle()
                 val noteEditor by annotations.noteEditor.collectAsStateWithLifecycle()
+                val dictionaryState by dictionary.uiState.collectAsStateWithLifecycle()
                 val accent = ReaderTheme.colors.accent
 
                 val searchHit by viewModel.searchHit.collectAsStateWithLifecycle()
@@ -179,6 +184,8 @@ internal fun ReaderRoute(
                     overlay = { pageOffset, minTop ->
                         activeSelection?.let { active ->
                             val rect = active.rect ?: return@let
+                            // Only a word or a short phrase can be looked up, not a passage.
+                            val term = remember(active.text) { dictionaryTerm(active.text) }
                             SelectionBarOverlay(
                                 anchor = rect.offsetBy(pageOffset.x.toFloat(), pageOffset.y.toFloat()),
                                 minTop = minTop,
@@ -190,15 +197,16 @@ internal fun ReaderRoute(
                                     copyToClipboard(context, active.text)
                                     annotations.dismiss()
                                 },
-                                onSpeak = {
-                                    listenFrom = active.location
-                                    layer = ReaderLayer.LISTEN
-                                    annotations.dismiss()
-                                },
                                 onSearch = {
                                     searchQuery = active.text.trim()
                                     layer = ReaderLayer.SEARCH
                                     annotations.dismiss()
+                                },
+                                onDictionary = term?.let {
+                                    {
+                                        dictionary.lookUp(it)
+                                        annotations.dismiss()
+                                    }
                                 },
                                 onDelete = annotations::deleteHighlight,
                             )
@@ -254,6 +262,9 @@ internal fun ReaderRoute(
                 ) {
                     ListenRoute(startFrom = listenFrom, onClose = { layer = ReaderLayer.NONE })
                 }
+                dictionaryState?.let { lookup ->
+                    DictionarySheet(state = lookup, onRetry = dictionary::retry, onDismiss = dictionary::close)
+                }
                 noteEditor?.let { editor ->
                     NoteEditorSheet(
                         state = editor,
@@ -277,12 +288,6 @@ private val ActiveSelection.text: String
     get() = when (this) {
         is ActiveSelection.NewText -> selection.text
         is ActiveSelection.ExistingHighlight -> highlight.text
-    }
-
-private val ActiveSelection.location: BookLocation
-    get() = when (this) {
-        is ActiveSelection.NewText -> selection.location
-        is ActiveSelection.ExistingHighlight -> highlight.location
     }
 
 private fun PageRect.offsetBy(dx: Float, dy: Float) = PageRect(left + dx, top + dy, right + dx, bottom + dy)

@@ -241,8 +241,9 @@ Full screen. **Header:** cover thumbnail (52 × 76 dp, 4 dp radius) · title (Hi
 
 When the user selects text in the Reader, replace the default action mode with a custom dark floating bar (`#1F1F1F`, 16 dp radius, 64 dp tall, with a pointer toward the selection). It is placed above the selection, or below it when there's no room.
 
-Contents, left to right: 4 highlight colour dots (24 dp, selected = white ring) · divider · **Note** · **Copy** · **Speak** (TTS from the start of the selection) · **Search** (opens Search with the selection as the query). Icons have small 10 sp labels.
+Contents, left to right: 4 highlight colour dots (24 dp, selected = white ring) · divider · **Note** · **Copy** · **Search** (opens Search with the selection as the query) · **Dictionary** (6.8, only for a word or a phrase of up to three words). Icons have small 10 sp labels.
 
+- With Dictionary shown on a narrow phone, the actions don't fit beside the dots: the dots then get their own row above them (104 dp tall).
 - Tapping a colour saves a `Highlight` (Locator with text before, highlight and after) and shows it through the Decoration API "highlights" group.
 - Tapping an existing highlight opens the same bar, with the current colour ringed plus **Delete** and **Edit note**.
 - Selection handles are drawn by the WebView; tint them in accent if the platform allows.
@@ -283,6 +284,12 @@ Implementation:
 - If no voice exists for the book's language, show a clear message with a button that opens the system TTS settings (`com.android.settings.TTS_SETTINGS`).
 - Remember speed, pitch and voice per language in DataStore.
 - When playback stops, the Reader goes to the last spoken page.
+
+### 6.8 Dictionary (`DictionarySheet`)
+
+`ModalBottomSheet` with the Note editor's scrim, opened from the selection bar. The word as the title, then a loader until the meaning arrives, then the meanings grouped by subject (general first), any lexicon article in a chip-coloured box, and the source. "No meaning found" and a failure with "Try again" are separate states.
+
+- Source: Sorkuvai, `https://sorkuvai.tn.gov.in/api?q={word}` (`data/dictionary/`). It rejects punctuation, so `dictionaryTerm()` strips it, and it only knows headwords: inflected Tamil forms (வீட்டிற்கு) are usually not found.
 
 ---
 
@@ -373,7 +380,7 @@ A simple grid/list of imported books (cover, title, author, progress bar), sorte
 
 - Cold-open a 5 MB EPUB to its first page in < 1.5 s on a mid-range device; a page turn is one frame of input latency, with no dropped frames during the swipe.
 - Settings changes repaint in < 150 ms.
-- Works fully offline. No analytics or network calls in v1.
+- Works fully offline, except the dictionary (6.8): the only network call, made only when the user taps it. No analytics.
 - No data loss: annotations are written to Room immediately; positions are saved debounced and again in `onStop`.
 - Protect against malformed EPUBs: show an error screen, never crash.
 - Backup: include the Room DB and DataStore in Android Auto Backup.
@@ -384,7 +391,7 @@ A simple grid/list of imported books (cover, title, author, progress bar), sorte
 
 - PDF reading (via `readium-adapter-pdfium`) and **scanned PDFs**, which need OCR before TTS or search can work.
 - Cloud sync of annotations across devices.
-- DRM (Readium LCP), OPDS catalogues, two-page spreads, dictionary lookup, translations.
+- DRM (Readium LCP), OPDS catalogues, two-page spreads, translations.
 
 ---
 
