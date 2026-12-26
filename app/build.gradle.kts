@@ -32,7 +32,7 @@ android {
         buildConfig = true
     }
 
-    // The natural Tamil voice the :reader AAR bundles (assets/epub_reader/tts, 50 MB, see epubReader.naturalVoices):
+    // The natural Tamil voice the :reader-tamil-voice-onnx AAR bundles (assets/epub_reader/tts, 50 MB, see epubReader.naturalVoices):
     // stored uncompressed so the reader can copy it out quickly and check its size without inflating it.
     androidResources {
         noCompress += "onnx"
@@ -40,8 +40,9 @@ android {
 }
 
 dependencies {
-    // The ebook reader library. Any Hilt app can depend on it the same way.
-    implementation(project(":reader"))
+    // The ebook reader library with the natural Tamil voice. Any Hilt app can depend on it the same way, or on
+    // project(":reader") alone for the system voices only.
+    implementation(project(":reader-tamil-voice-onnx"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -39,13 +39,6 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-
-        <!-- ONNX Runtime (natural voice) starts a telemetry uploader at app start; the reader sends no analytics
-             (CLAUDE.md §12). -->
-        <provider
-            android:name="ai.onnxruntime.TelemetryInitializer"
-            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
-            tools:node="remove" />
     </application>
 
 </manifest>

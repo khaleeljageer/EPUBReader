@@ -22,6 +22,7 @@ dependencies {
     compileOnly(libs.ksp.gradlePlugin)
     compileOnly(libs.room.gradlePlugin)
     compileOnly(libs.ktlint.gradlePlugin)
+    compileOnly(libs.mavenPublish.gradlePlugin)
 }
 
 gradlePlugin {
@@ -45,6 +46,10 @@ gradlePlugin {
         register("androidRoom") {
             id = libs.plugins.epub.android.room.get().pluginId
             implementationClass = "AndroidRoomConventionPlugin"
+        }
+        register("mavenPublish") {
+            id = libs.plugins.epub.maven.publish.get().pluginId
+            implementationClass = "MavenPublishConventionPlugin"
         }
     }
 }

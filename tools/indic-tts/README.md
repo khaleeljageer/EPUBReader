@@ -23,35 +23,29 @@ TTS navigator, unchanged.
 
 ## Bundling the model in the library (choose before publishing)
 
-The `:reader` AAR bundles the model from `tts-models/` (tracked in git). Two properties in `gradle.properties` (or `-P` on
-the command line) choose what ships:
+The model ships in its own library, `:reader-tamil-voice-onnx` (`epub-reader-tamil-voice-onnx`), with the English-word
+lexicon and the ONNX Runtime dependency. The engine code is in `:reader`, which compiles against ONNX Runtime but doesn't
+ship it: with `:reader` alone the reader offers only the system voices. Two properties in `gradle.properties` (or `-P`)
+choose what is bundled:
 
 | Property | Values | Default |
 |----------|--------|---------|
-| `epubReader.naturalVoices` | `female`, `male`, `female,male`, or `none` | `female,male` |
+| `epubReader.naturalVoices` | `female`, `male` or `female,male` | `female,male` |
 | `epubReader.naturalVoiceModelDir` | model folder (config.json + onnx/), relative to the root project | `tts-models/indic-tiny-tts-tamil` |
-
-```sh
-./gradlew :reader:publishToMavenLocal                                   # both voices
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female # Natural · Female only
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=none   # no model, no ONNX Runtime
-```
 
 - Both voices are speaker ids in the **same three graphs**, so shipping one voice is no smaller than shipping two. The
   bundled `config.json` lists only the chosen voices, and the Listen screen shows only those.
-- `none` leaves the model out and makes `onnxruntime-android` `compileOnly`, so it isn't in the published POM. This
-  saves 50 MB of assets plus 26–45 MB of native code per ABI. The reader then offers only the system voices.
 - Size and quality come from the model folder: point `naturalVoiceModelDir` at another variant from `quantize.py`
   (see "Size options" below).
-- Publishing fails if voices are chosen but the folder is missing. Other builds print a warning and bundle nothing.
+- The build fails if the model folder is missing.
 - Host apps should add `androidResources { noCompress += "onnx" }` (the sample app does). Compressed models still work,
   but the first copy is slower, and the model is copied again after each app update.
 
 On first Listen with a natural voice, `IndicTtsModelStore` copies the files into `noBackupFilesDir` (ONNX Runtime
 needs a file path). It copies them again when a bundled file's size changes. A host app can override the bundled
 model by putting its own folder at `assets/epub_reader/tts/indic-tiny-tts-tamil/`. Release builds of the sample are
-ARM-only (`armeabi-v7a`, `arm64-v8a`). The reader keeps all `ai.onnxruntime` classes from R8
-(`reader/consumer-rules.pro`) because its JNI code looks them up by name.
+ARM-only (`armeabi-v7a`, `arm64-v8a`). The voice library keeps all `ai.onnxruntime` classes from R8
+(`reader-tamil-voice-onnx/consumer-rules.pro`) because its JNI code looks them up by name.
 
 The shipped setup is the **int8 vocoder** (`quantize_dynamic`, QInt8 weights; 54 → 13.7 MB) with an fp32 text
 encoder and flow decoder: 50 MB in all.
@@ -121,14 +115,14 @@ Size options (log-spectrogram distance against fp32; for scale, two fp32 runs wi
 
 ## Open items before shipping
 
-1. **Model delivery**: bundled in the reader AAR for now (`epubReader.naturalVoices`) (50 MB with the int8 vocoder, plus 50 MB once it's copied
+1. **Model delivery**: bundled in the `:reader-tamil-voice-onnx` AAR (50 MB with the int8 vocoder, plus 50 MB once it's copied
    out on first use). For Play, use Play Asset Delivery or a download on first use.
 2. **APK size**: `onnxruntime-android` adds 26 MB (armeabi-v7a) / 36 MB (arm64) of native code per ABI. Use ABI splits
    or app bundles, or a minimal ORT build with only these graphs' operators.
-3. **Telemetry**: ORT 1.32's AAR adds `INTERNET` and a telemetry `ContentProvider`. The reader removes the provider. Host
+3. **Telemetry**: ORT 1.32's AAR adds `INTERNET` and a telemetry `ContentProvider`. The voice library removes the provider. Host
    apps that are offline should also remove `INTERNET` (the sample app does).
-4. **Licences**: acoustic weights CC-BY-4.0 (attribute the model and the AI4Bharat Rasa dataset), Vocos MIT, frontend
-   and runtime code MIT (the Kotlin port derives from it). Put the notices in `assets/epub_reader/licenses/`.
+4. **Licences**: done. Acoustic weights CC-BY-4.0 (attribute the model and the AI4Bharat Rasa dataset), Vocos MIT, frontend
+   and runtime code MIT (the Kotlin port derives from it). The notices are in `assets/epub_reader/licenses/`.
 5. **Latin text**: done (`TamilLatinReader`). English words are spoken with the Tamil voice's accent, from the
    lexicon; words outside it use the approximate rule fallback. Lexicon licences (IndicXlit MIT, CMUdict BSD-style) are
    in `assets/epub_reader/licenses/indic-tts-translit-NOTICE.txt`.
