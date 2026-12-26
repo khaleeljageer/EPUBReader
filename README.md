@@ -4,19 +4,29 @@ An EPUB reader library for Android (Readium + Jetpack Compose) with Tamil suppor
 
 | Module | What it is |
 |--------|------------|
-| `:reader` | The library, `com.jskaleel.epub:reader`. Public API: `EpubReader`, `EpubReaderConfig`, `EpubSource`, `EpubLibrary` |
+| `:reader` | The library, `io.github.khaleeljageer:epub-reader`. Public API: `EpubReader`, `EpubReaderConfig`, `EpubSource`, `EpubLibrary` |
+| `:reader-tamil-voice-onnx` | `io.github.khaleeljageer:epub-reader-tamil-voice-onnx`: the library plus a natural Tamil voice that runs on the device |
 | `:app` | Sample host app (`com.example.sampleepub`) |
-| `tts-models/` | The natural Tamil voice model that gets bundled into the library (see below) |
+| `tts-models/` | The natural Tamil voice model that gets bundled into `:reader-tamil-voice-onnx` |
 
 ## Using the library
 
 The host app must use Hilt (`@HiltAndroidApp` on its `Application`).
 
+Add **one** of these from Maven Central:
+
 ```kotlin
 dependencies {
-    implementation("com.jskaleel.epub:reader:1.3.0") // from mavenLocal()
+    // System text-to-speech voices only
+    implementation("io.github.khaleeljageer:epub-reader:1.4.0")
+
+    // Or: the same reader plus the natural Tamil voices (female and male)
+    implementation("io.github.khaleeljageer:epub-reader-tamil-voice-onnx:1.4.0")
 }
 ```
+
+The API is the same. The voice library brings `epub-reader` with it and adds a 50 MB model and ONNX Runtime (26–45 MB of
+native code per ABI).
 
 ```kotlin
 EpubReader.open(context, EpubReaderConfig(EpubSource.FromUri(uri)))
@@ -66,7 +76,7 @@ resumes the last book. Without a catalogue, nothing changes: the media service o
 The car button labels are the `epub_listen_back` and `epub_listen_next_chapter` strings; a host can translate them
 by defining the same names in its own `values-xx` folders.
 
-If the library is published with natural voices, also keep the model uncompressed in the host app:
+With `epub-reader-tamil-voice-onnx`, also keep the model uncompressed in the host app:
 
 ```kotlin
 android {
@@ -74,98 +84,52 @@ android {
 }
 ```
 
-## Publishing to mavenLocal
+## Developing the reader and an app together
 
-```sh
-./gradlew :reader:publishToMavenLocal
-```
-
-This publishes `com.jskaleel.epub:reader:<version>` (AAR, sources jar and POM) to `~/.m2/repository/com/jskaleel/epub/reader/`.
-A host app picks it up by adding `mavenLocal()` to its repositories:
+A Gradle composite build makes an app use this checkout instead of the published library. In the app's
+`settings.gradle.kts`:
 
 ```kotlin
-// settings.gradle.kts of the host app
-dependencyResolutionManagement {
-    repositories {
-        mavenLocal()
-        google()
-        mavenCentral()
+// ~/.gradle/gradle.properties: epubReader.localPath=/path/to/EPUBReader
+providers.gradleProperty("epubReader.localPath").orNull?.let { path ->
+    includeBuild(path) {
+        dependencySubstitution {
+            substitute(module("io.github.khaleeljageer:epub-reader")).using(project(":reader"))
+            substitute(module("io.github.khaleeljageer:epub-reader-tamil-voice-onnx"))
+                .using(project(":reader-tamil-voice-onnx"))
+        }
     }
 }
 ```
 
-### Publish parameters
+Without the property the app uses the published version. Keep the Android Gradle Plugin and Kotlin versions of both
+projects aligned. `./gradlew publishToMavenLocal` also still works, and needs no signing key.
 
-Every parameter has a default in `gradle.properties`. Change it there, or override it for one run with `-P<name>=<value>`
-(a `-P` value wins over `gradle.properties`).
+## Releasing to Maven Central
 
-| Parameter | What it sets | Values | Default |
-|-----------|--------------|--------|---------|
-| `epubReaderVersion` | The published version | Any Maven version, e.g. `1.1.0`, `1.2.0-alpha01` | `1.1.0-alpha` |
-| `epubReader.naturalVoices` | The natural Tamil voices bundled into the AAR | `female`, `male`, `female,male`, or `none` | `female,male` |
-| `epubReader.naturalVoiceModelDir` | The model folder to bundle (`config.json` + `onnx/`), relative to the root project | Any model variant folder | `tts-models/indic-tiny-tts-tamil` |
+1. Set `epubReaderVersion` in `gradle.properties` and commit.
+2. Push a tag with the same version, e.g. `v1.4.0`. The `Release` workflow tests, signs and uploads both libraries.
+3. Check the upload at [central.sonatype.com](https://central.sonatype.com) and press **Publish**. A published version
+   can't be changed or deleted.
 
-The group (`com.jskaleel.epub`) and artifact id (`reader`) are fixed.
+One-time setup: verify the `io.github.khaleeljageer` namespace on the Central Portal, publish the GPG public key to a key
+server, and add these GitHub Actions secrets:
 
-Examples:
+| Secret | Value |
+|--------|-------|
+| `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD` | A user token from the Central Portal (not the login) |
+| `SIGNING_KEY` | Output of `gpg --export-secret-keys --armor <key id>` |
+| `SIGNING_KEY_PASSWORD` | The key's passphrase |
 
-```sh
-# Defaults from gradle.properties
-./gradlew :reader:publishToMavenLocal
+### Build parameters
 
-# Another version
-./gradlew :reader:publishToMavenLocal -PepubReaderVersion=1.2.0
+Defaults are in `gradle.properties`; override one for a single run with `-P<name>=<value>`.
 
-# Natural voices
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female,male # both voices
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=female      # Natural · Female only
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=male        # Natural · Male only
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoices=none        # system voices only
-
-# Another model variant: a folder you made with tools/indic-tts/quantize.py (this name is only an example)
-./gradlew :reader:publishToMavenLocal -PepubReader.naturalVoiceModelDir=tts-models/indic-tiny-tts-tamil-int8
-
-# Combined: a lightweight build without natural voices, under its own version
-./gradlew :reader:publishToMavenLocal -PepubReaderVersion=1.1.0-lite -PepubReader.naturalVoices=none
-
-# Combined: female voice only, from another model folder, under its own version
-./gradlew :reader:publishToMavenLocal \
-    -PepubReaderVersion=1.1.0-female \
-    -PepubReader.naturalVoices=female \
-    -PepubReader.naturalVoiceModelDir=tts-models/indic-tiny-tts-tamil-int8
-```
-
-Publishing the same version again overwrites it in `~/.m2`. To keep several builds side by side (e.g. with and without
-voices), give each its own version, as in the combined examples. After republishing a version a host app already
-resolved, rebuild the host with `--refresh-dependencies` so Gradle doesn't reuse its cached copy.
-
-### Choosing the natural voices to ship
-
-Decide this **before publishing**: the voices are bundled into the AAR.
-
-What each choice ships:
-
-| Choice | Model in AAR | ONNX Runtime dependency | Voices on the Listen screen |
-|--------|-------------:|-------------------------|-----------------------------|
-| `female,male` | 50 MB | yes (26–45 MB native code per ABI) | System voices + Natural · Female, Natural · Male |
-| `female` or `male` | 50 MB | yes | System voices + that one natural voice |
-| `none` | — | no (not in the POM) | System voices only |
-
-- Both voices live in the **same** three ONNX graphs, so shipping one voice is no smaller than shipping two. Only
-  `none` reduces the size.
-- The bundled `config.json` lists only the chosen voices. A user who had picked a voice that isn't shipped falls back
-  to the first available voice.
-- To change the size/quality trade-off, point `epubReader.naturalVoiceModelDir` at another model variant (fp32,
-  int8 vocoder, int8 all graphs). See [`tools/indic-tts/README.md`](tools/indic-tts/README.md).
-- An unknown voice name fails the build. Publishing fails if voices are chosen but the model folder is missing; other
-  builds only print a warning and bundle nothing.
-
-To check what was bundled without publishing:
-
-```sh
-./gradlew :reader:assembleRelease -PepubReader.naturalVoices=female
-unzip -l reader/build/outputs/aar/reader-release.aar | grep epub_reader/tts
-```
+| Parameter | What it sets | Default |
+|-----------|--------------|---------|
+| `epubReaderVersion` | The version of both libraries | `1.4.0` |
+| `epubReader.naturalVoices` | Voices in the voice library: `female`, `male` or `female,male`. Both share one model, so one voice is no smaller | `female,male` |
+| `epubReader.naturalVoiceModelDir` | The model folder to bundle (`config.json` + `onnx/`), relative to the root project | `tts-models/indic-tiny-tts-tamil` |
 
 ## Building and testing
 
@@ -177,3 +141,13 @@ unzip -l reader/build/outputs/aar/reader-release.aar | grep epub_reader/tts
 
 Design, architecture and conventions are in [`CLAUDE.md`](CLAUDE.md). The natural voice engine, benchmarks and model
 setup are in [`tools/indic-tts/README.md`](tools/indic-tts/README.md).
+
+## Licence
+
+The code is licensed under the [Apache License 2.0](LICENSE). Bundled third-party work keeps its own licence; the texts
+ship in each library under `assets/epub_reader/licenses/`:
+
+- Fonts: SIL Open Font License.
+- Tamil voice model: [Indic Tiny TTS: Tamil](https://huggingface.co/sulabhkatiyar/indic-tiny-tts-tamil) by Sulabh Katiyar,
+  trained on AI4Bharat's [Rasa](https://huggingface.co/datasets/ai4bharat/Rasa) dataset (CC BY 4.0), with the
+  [Vocos](https://github.com/gemelo-ai/vocos) vocoder (MIT). **Apps that use the voice library must credit them.**

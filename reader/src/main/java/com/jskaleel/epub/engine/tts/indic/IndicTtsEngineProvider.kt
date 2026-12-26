@@ -26,8 +26,8 @@ import timber.log.Timber
  * Where the natural-voice model lives and its loaded instance (loading the three graphs takes a moment and ~200 MB,
  * so it is kept for the app's lifetime once used).
  *
- * The library AAR bundles the model at [ASSET_DIR] when it is published with `epubReader.naturalVoices` (only the
- * chosen voices are listed in its config.json); a host app can also put the folder there itself, which takes
+ * The `:reader-tamil-voice-onnx` module bundles the model at [ASSET_DIR], with ONNX Runtime (only the voices in
+ * `epubReader.naturalVoices` are listed in its config.json); a host app can also put the folder there itself, which takes
  * precedence. Host apps should store `.onnx` assets uncompressed (`noCompress += "onnx"`) so the first copy is fast.
  * ONNX Runtime needs a file path, so the first use copies the model into [dir]. Without bundled assets the model can
  * still be side-loaded into [dir] on debug builds (see tools/indic-tts/README.md).
@@ -48,7 +48,7 @@ internal class IndicTtsModelStore @Inject constructor(@ApplicationContext privat
         }.getOrDefault(false)
     }
 
-    /** ONNX Runtime is left out of the AAR when it is published without natural voices. */
+    /** ONNX Runtime comes with `:reader-tamil-voice-onnx`; an app without that module has no natural voices. */
     private val runtimeAvailable: Boolean by lazy {
         runCatching { Class.forName("ai.onnxruntime.OrtEnvironment") }.isSuccess
     }

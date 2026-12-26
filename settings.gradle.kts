@@ -27,6 +27,8 @@ rootProject.name = "SampleEpub"
 
 // Sample host app that shows how to embed the reader.
 include(":app")
-// The ebook reader library (com.jskaleel.epub). Add it to any app with implementation(project(":reader")) or as an AAR.
+// The ebook reader library (com.jskaleel.epub). Add it to any app with implementation(project(":reader")) or from Maven.
 include(":reader")
+// Optional: the reader plus the natural Tamil voice (model and ONNX Runtime).
+include(":reader-tamil-voice-onnx")
 include(":baselineprofile")

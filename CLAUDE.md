@@ -65,8 +65,10 @@ https://claude.ai/artifact/G71ESVoq9nA8xRZNniq2V9
 
 ## 4. Module and package layout
 
-The reader is a **reusable Android library**: one module, `:reader`, namespace `com.jskaleel.epub`, that any Hilt
-app can add (`implementation(project(":reader"))` or as an AAR). `:app` is only a sample host app.
+The reader is a **reusable Android library**: `:reader`, namespace `com.jskaleel.epub`, that any Hilt app can add
+(`io.github.khaleeljageer:epub-reader`). `:reader-tamil-voice-onnx` (`io.github.khaleeljageer:epub-reader-tamil-voice-onnx`)
+is the reader plus the natural Tamil voice: the model and ONNX Runtime, no code. `:reader` must work without it.
+`:app` is only a sample host app.
 
 ```
 app/                         – sample host app (com.example.sampleepub): opens books through the public API
@@ -83,6 +85,7 @@ reader/                      – the library (com.jskaleel.epub)
   feature/search/            – SearchScreen
   feature/notes/             – NoteEditorSheet
   feature/listen/            – ListenScreen, TTS service, media session
+reader-tamil-voice-onnx/     – the natural Tamil voice (model, lexicon, ONNX Runtime); depends on :reader
 build-logic/                 – Gradle convention plugins (epub.android.library, epub.android.compose, epub.hilt, epub.android.room…)
 ```
 

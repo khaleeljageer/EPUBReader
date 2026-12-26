@@ -105,7 +105,8 @@ class TamilTextFrontendTest {
     private companion object {
         /** Unit tests run in the module directory. */
         val LATIN: TamilLatinReader =
-            java.io.File("src/main/assets/${TamilLatinReader.ASSET}").inputStream().use(TamilLatinReader::load)
+            java.io.File("../reader-tamil-voice-onnx/src/main/assets/${TamilLatinReader.ASSET}")
+                .inputStream().use(TamilLatinReader::load)
 
         /** The model's character vocabulary (config.json `vocab.symbols`, without the "c:" prefix). */
         val VOCAB: Set<Char> = (
