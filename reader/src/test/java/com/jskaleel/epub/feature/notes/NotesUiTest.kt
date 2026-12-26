@@ -100,7 +100,7 @@ class NotesUiTest {
         compose.onNodeWithText("Old note").assertIsDisplayed()
     }
 
-    private fun setSelectionBar(existing: Boolean, selected: HighlightColor? = null) {
+    private fun setSelectionBar(existing: Boolean, selected: HighlightColor? = null, dictionary: Boolean = true) {
         compose.setContent {
             EpubTheme {
                 SelectionBarOverlay(
@@ -111,8 +111,8 @@ class NotesUiTest {
                     onColor = { events += it.name },
                     onNote = { events += "note" },
                     onCopy = { events += "copy" },
-                    onSpeak = { events += "speak" },
                     onSearch = { events += "search" },
+                    onDictionary = { events += "dictionary" }.takeIf { dictionary },
                     onDelete = { events += "delete" },
                 )
             }
@@ -126,10 +126,18 @@ class NotesUiTest {
         compose.onNodeWithContentDescription("Green highlight").performClick()
         compose.onNodeWithText("Note").performClick()
         compose.onNodeWithText("Copy").performClick()
-        compose.onNodeWithText("Speak").performClick()
+        compose.onNodeWithText("Speak").assertDoesNotExist()
         compose.onNodeWithText("Search").performClick()
+        compose.onNodeWithText("Dictionary").assertIsDisplayed().performClick()
         compose.onNodeWithText("Delete").assertDoesNotExist()
-        assertEquals(listOf("GREEN", "note", "copy", "speak", "search"), events)
+        assertEquals(listOf("GREEN", "note", "copy", "search", "dictionary"), events)
+    }
+
+    @Test
+    fun selectionBarLeavesOutDictionaryForAPassage() {
+        setSelectionBar(existing = false, dictionary = false)
+        compose.onNodeWithText("Search").assertIsDisplayed()
+        compose.onNodeWithText("Dictionary").assertDoesNotExist()
     }
 
     @Test

@@ -86,6 +86,12 @@ internal object Sizes {
     val tocIndentPerLevel = 16.dp
     val searchFieldHeight = 44.dp
     val selectionBarHeight = 64.dp
+
+    /** With the colour dots in a row of their own, above the actions. */
+    val selectionBarStackedHeight = 104.dp
+
+    /** Narrower actions than this don't fit their labels, so the bar stacks. */
+    val selectionActionMinWidth = 44.dp
     val selectionDotTarget = 44.dp
     val selectionDotWidth = 36.dp
     val selectionBarMaxWidth = 480.dp
@@ -94,6 +100,7 @@ internal object Sizes {
     val selectionPointerWidth = 18.dp
     val selectionPointerHeight = 10.dp
     val noteDot = 26.dp
+    val dictionaryMessageMinHeight = 160.dp
     val playButton = 64.dp
     val voiceCardHeight = 52.dp
     val listenSheetHeight = 488.dp

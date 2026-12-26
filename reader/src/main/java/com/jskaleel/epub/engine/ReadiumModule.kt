@@ -14,7 +14,7 @@ import org.readium.r2.streamer.parser.DefaultPublicationParser
 
 /**
  * Readium singletons. The reader only opens local files and content URIs; the HTTP client is required by the
- * API but never used (v1 makes no network calls). No content protections: DRM is out of scope.
+ * API but never used (the reader's only network call is the dictionary). No content protections: DRM is out of scope.
  */
 @Module
 @InstallIn(SingletonComponent::class)

@@ -9,6 +9,8 @@ import com.jskaleel.epub.data.Clock
 import com.jskaleel.epub.data.db.BookmarkDao
 import com.jskaleel.epub.data.db.EpubReaderDatabase
 import com.jskaleel.epub.data.db.HighlightDao
+import com.jskaleel.epub.data.dictionary.DictionaryRepository
+import com.jskaleel.epub.data.dictionary.SorkuvaiDictionaryRepository
 import com.jskaleel.epub.data.repository.BookmarkRepository
 import com.jskaleel.epub.data.repository.DefaultBookmarkRepository
 import com.jskaleel.epub.data.repository.DefaultHighlightRepository
@@ -84,4 +86,7 @@ internal abstract class DataBindsModule {
 
     @Binds
     abstract fun bindRecentSearchRepository(impl: DefaultRecentSearchRepository): RecentSearchRepository
+
+    @Binds
+    abstract fun bindDictionaryRepository(impl: SorkuvaiDictionaryRepository): DictionaryRepository
 }

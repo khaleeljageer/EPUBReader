@@ -35,9 +35,16 @@
     <string name="epub_action_note">Note</string>
     <string name="epub_action_edit_note">Edit note</string>
     <string name="epub_action_copy">Copy</string>
-    <string name="epub_action_speak">Speak</string>
     <string name="epub_action_search">Search</string>
+    <string name="epub_action_dictionary">Dictionary</string>
     <string name="epub_action_delete">Delete</string>
+
+    <!-- Dictionary -->
+    <string name="epub_dictionary_loading">Looking up the meaning</string>
+    <string name="epub_dictionary_not_found">No meaning found for this word.</string>
+    <string name="epub_dictionary_failed">Couldn’t load the meaning. Check your internet connection and try again.</string>
+    <string name="epub_retry">Try again</string>
+    <string name="epub_dictionary_source">Source: சொற்குவை (sorkuvai.tn.gov.in)</string>
 
     <!-- Note editor -->
     <string name="epub_note_add_title">Add note</string>
