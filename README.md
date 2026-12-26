@@ -18,10 +18,10 @@ Add **one** of these from Maven Central:
 ```kotlin
 dependencies {
     // System text-to-speech voices only
-    implementation("io.github.khaleeljageer:epub-reader:1.3.0")
+    implementation("io.github.khaleeljageer:epub-reader:1.4.0")
 
     // Or: the same reader plus the natural Tamil voices (female and male)
-    implementation("io.github.khaleeljageer:epub-reader-tamil-voice-onnx:1.3.0")
+    implementation("io.github.khaleeljageer:epub-reader-tamil-voice-onnx:1.4.0")
 }
 ```
 
@@ -108,7 +108,7 @@ projects aligned. `./gradlew publishToMavenLocal` also still works, and needs no
 ## Releasing to Maven Central
 
 1. Set `epubReaderVersion` in `gradle.properties` and commit.
-2. Push a tag with the same version, e.g. `v1.3.0`. The `Release` workflow tests, signs and uploads both libraries.
+2. Push a tag with the same version, e.g. `v1.4.0`. The `Release` workflow tests, signs and uploads both libraries.
 3. Check the upload at [central.sonatype.com](https://central.sonatype.com) and press **Publish**. A published version
    can't be changed or deleted.
 
@@ -127,7 +127,7 @@ Defaults are in `gradle.properties`; override one for a single run with `-P<name
 
 | Parameter | What it sets | Default |
 |-----------|--------------|---------|
-| `epubReaderVersion` | The version of both libraries | `1.3.0` |
+| `epubReaderVersion` | The version of both libraries | `1.4.0` |
 | `epubReader.naturalVoices` | Voices in the voice library: `female`, `male` or `female,male`. Both share one model, so one voice is no smaller | `female,male` |
 | `epubReader.naturalVoiceModelDir` | The model folder to bundle (`config.json` + `onnx/`), relative to the root project | `tts-models/indic-tiny-tts-tamil` |
 

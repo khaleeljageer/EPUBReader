@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag such as v1.3.0 uploads both libraries to Maven Central. Confirm the release at central.sonatype.com.
+# Pushing a tag such as v1.4.0 uploads both libraries to Maven Central. Confirm the release at central.sonatype.com.
 on:
   push:
     tags: ["v*"]
