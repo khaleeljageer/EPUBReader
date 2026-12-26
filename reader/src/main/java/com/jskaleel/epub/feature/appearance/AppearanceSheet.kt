@@ -52,7 +52,6 @@ import com.jskaleel.epub.designsystem.component.SheetHandle
 import com.jskaleel.epub.designsystem.component.StepperSpec
 import com.jskaleel.epub.designsystem.component.ThemeSwatch
 import com.jskaleel.epub.designsystem.preview.ReadingThemePreviewProvider
-import com.jskaleel.epub.designsystem.theme.Elevation
 import com.jskaleel.epub.designsystem.theme.EpubTheme
 import com.jskaleel.epub.designsystem.theme.Radius
 import com.jskaleel.epub.designsystem.theme.ReaderTheme

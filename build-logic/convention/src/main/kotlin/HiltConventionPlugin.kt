@@ -11,8 +11,6 @@ class HiltConventionPlugin : Plugin<Project> {
             dependencies {
                 add("implementation", library("hilt-android"))
                 add("ksp", library("hilt-compiler"))
-                add("testImplementation", library("hilt-android-testing"))
-                add("kspTest", library("hilt-compiler"))
             }
         }
     }

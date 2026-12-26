@@ -17,7 +17,6 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
                 add("implementation", library("androidx-room-runtime"))
                 add("implementation", library("androidx-room-ktx"))
                 add("ksp", library("androidx-room-compiler"))
-                add("testImplementation", library("androidx-room-testing"))
             }
         }
     }
